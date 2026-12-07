@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BriefReady</title>
+
+  <!-- Inter (Semibold + Bold) + Open Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700&family=Open+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/assets/style.css" />
+</head>
+<body>
+
+  <header class="app-header">
+    <h1 class="brand">BriefReady</h1>
+
+    <div class="header-actions">
+      <!-- Theme toggle: sun / moon outline icons -->
+      <button id="theme-toggle" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">
+        <svg class="icon icon-sun"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+        </svg>
+        <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+
+      <input id="project-id-input" type="text" placeholder="Load project ID" class="project-id-input" />
+      <button class="btn btn-outline" onclick="loadProjectById()">Load</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+
+    <!-- LEFT: input -->
+    <section class="panel input-panel">
+      <h2>Client Request</h2>
+      <div class="sample-buttons">
+        <button class="btn btn-chip" onclick="loadDemo()">Load demo request</button>
+      </div>
+      <textarea id="client-input" rows="14"
+        placeholder="Paste raw client emails, WhatsApp chats, or meeting notes here…"></textarea>
+      <button id="analyze-btn" class="btn btn-solid btn-full" onclick="analyzeRequest()">
+        Analyze request
+      </button>
+      <p id="error-msg" class="error-msg hidden"></p>
+      <p class="hint" id="mode-hint"></p>
+    </section>
+
+    <!-- CENTER: requirements + questions -->
+    <section class="panel center-panel">
+      <h2>Requirements</h2>
+      <div class="filter-tabs">
+        <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">
+          All (<span id="count-all">0</span>)
+        </button>
+        <button class="filter-btn" data-filter="confirmed" onclick="setFilter('confirmed')">
+          Confirmed (<span id="count-confirmed">0</span>)
+        </button>
+        <button class="filter-btn" data-filter="unclear" onclick="setFilter('unclear')">
+          Unclear (<span id="count-unclear">0</span>)
+        </button>
+        <button class="filter-btn" data-filter="missing" onclick="setFilter('missing')">
+          Missing (<span id="count-missing">0</span>)
+        </button>
+      </div>
+
+      <div id="requirements-list" class="requirements-list">
+        <div class="empty-state">Paste a request and click “Analyze request”.</div>
+      </div>
+
+      <h2 class="section-heading">Open questions</h2>
+      <div id="questions-list" class="questions-list">
+        <div class="empty-state small">No questions yet.</div>
+      </div>
+    </section>
+
+    <!-- RIGHT: brief -->
+    <section class="panel brief-panel">
+      <div class="brief-header">
+        <h2>Draft brief</h2>
+        <div class="brief-actions">
+          <button class="btn btn-link" onclick="loadBrief()">Refresh</button>
+          <button class="btn btn-link" onclick="downloadMarkdown()">Download .md</button>
+        </div>
+      </div>
+
+      <div id="brief-meta" class="brief-meta"></div>
+
+      <textarea id="brief-markdown" rows="22" class="brief-textarea" placeholder="Brief will appear here…"></textarea>
+
+      <div class="brief-actions">
+        <button class="btn btn-solid" onclick="saveBriefEdit()">Save edit</button>
+        <button class="btn btn-outline" onclick="resetBriefEdit()">Reset to generated</button>
+      </div>
+      <p id="brief-status" class="hint"></p>
+    </section>
+  </main>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>
