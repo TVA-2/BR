@@ -1,15 +1,15 @@
 /* ============================================================
    BriefReady frontend — vanilla JS
-   Matches backend routes in backend/main.py:
-     POST /projects                         { prompt }
+   Routes (backend/main.py):
+     POST /projects                       { prompt }
      GET  /projects/{id}
-     POST /projects/{id}/answers            Decision
-     GET  /projects/{id}/brief              ProjectBrief
-     PUT  /projects/{id}/brief/edit         { markdown, revision }
+     POST /projects/{id}/answers          Decision
+     GET  /projects/{id}/brief            ProjectBrief
+     PUT  /projects/{id}/brief/edit       { markdown, revision }
      GET  /projects/{id}/brief/markdown
    ============================================================ */
 
-// -------- theme -------------------------------------------------
+// -------- theme ------------------------------------------------
 const THEME_KEY = "briefready-theme";
 
 function applyTheme(t) {
@@ -23,19 +23,21 @@ function initTheme() {
   const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
   applyTheme(stored || (prefersDark ? "dark" : "light"));
 
-  document.getElementById("theme-toggle").addEventListener("click", () => {
-    const current = document.documentElement.getAttribute("data-theme");
-    applyTheme(current === "dark" ? "light" : "dark");
-  });
+  const btn = document.getElementById("theme-toggle");
+  if (btn) {
+    btn.addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-theme");
+      applyTheme(cur === "dark" ? "light" : "dark");
+    });
+  }
 }
 
-// -------- state -------------------------------------------------
-let currentProject = null;   // ProjectState from backend
-let currentBrief = null;     // ProjectBrief from backend
+// -------- state ------------------------------------------------
+let currentProject = null;
+let currentBrief = null;
 let activeFilter = "all";
-let selections = {};         // questionId -> raw answer (option id / value / array)
+let selections = {};
 
-// -------- helpers ----------------------------------------------
 const DEMO_PROMPT =
   "Build a bakery website with online cake ordering. We might offer home delivery or pickup. " +
   "Orders need a confirmation workflow. The launch date is not decided.";
@@ -44,10 +46,14 @@ function $(id) { return document.getElementById(id); }
 
 function showError(msg) {
   const el = $("error-msg");
+  if (!el) return;
   el.textContent = msg;
   el.classList.remove("hidden");
 }
-function clearError() { $("error-msg").classList.add("hidden"); }
+function clearError() {
+  const el = $("error-msg");
+  if (el) el.classList.add("hidden");
+}
 
 async function api(path, { method = "GET", body } = {}) {
   const res = await fetch(path, {
@@ -72,35 +78,44 @@ function el(tag, attrs = {}, children = []) {
     if (k === "class") node.className = v;
     else if (k === "text") node.textContent = v;
     else if (k === "html") node.innerHTML = v;
-    else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2), v);
-    else node.setAttribute(k, v);
+    else if (k.startsWith("on") && typeof v === "function") {
+      node.addEventListener(k.slice(2), v);
+    } else {
+      node.setAttribute(k, v);
+    }
   }
   for (const c of children) if (c) node.appendChild(c);
   return node;
 }
 
-// -------- header / mode ----------------------------------------
+// -------- health ----------------------------------------------
 async function checkHealth() {
   try {
     const data = await api("/health");
-    $("mode-hint").textContent =
+    const hint = $("mode-hint");
+    if (!hint) return;
+    hint.textContent =
       data.mode === "mock"
-        ? "Offline demo — only the bakery fixtures work in mock mode."
-        : `Live mode — Gemini is active.`;
-  } catch (_) { /* health is best-effort */ }
+        ? "Offline demo — only the bakery fixture prompt works in mock mode."
+        : "Live mode — Gemini is active.";
+  } catch (_) { /* best-effort */ }
 }
 
-// -------- analyze ----------------------------------------------
-function loadDemo() { $("client-input").value = DEMO_PROMPT; }
+// -------- analyze ---------------------------------------------
+function loadDemo() {
+  const input = $("client-input");
+  if (input) input.value = DEMO_PROMPT;
+}
 
 async function analyzeRequest() {
   clearError();
-  const prompt = $("client-input").value.trim();
+  const input = $("client-input");
+  const prompt = input ? input.value.trim() : "";
   if (!prompt) { showError("Paste a client request first."); return; }
 
   const btn = $("analyze-btn");
-  btn.disabled = true;
   const original = btn.textContent;
+  btn.disabled = true;
   btn.textContent = "Analyzing…";
 
   try {
@@ -109,8 +124,11 @@ async function analyzeRequest() {
     currentBrief = null;
     selections = {};
     activeFilter = "all";
+    document.querySelectorAll(".filter-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.filter === "all");
+    });
     renderAll();
-    await loadBrief();               // best-effort; ignores errors
+    await loadBrief();
   } catch (err) {
     showError(err.message);
   } finally {
@@ -119,9 +137,10 @@ async function analyzeRequest() {
   }
 }
 
-// -------- load project by id -----------------------------------
+// -------- load by id ------------------------------------------
 async function loadProjectById() {
-  const id = $("project-id-input").value.trim();
+  const input = $("project-id-input");
+  const id = input ? input.value.trim() : "";
   if (!id) return;
   clearError();
   try {
@@ -135,7 +154,7 @@ async function loadProjectById() {
   }
 }
 
-// -------- rendering --------------------------------------------
+// -------- rendering -------------------------------------------
 function renderAll() {
   if (!currentProject) return;
   renderCounts();
@@ -145,10 +164,11 @@ function renderAll() {
 
 function renderCounts() {
   const reqs = currentProject.requirements || [];
-  $("count-all").textContent = reqs.length;
-  $("count-confirmed").textContent = reqs.filter(r => r.status === "confirmed").length;
-  $("count-unclear").textContent = reqs.filter(r => r.status === "unclear").length;
-  $("count-missing").textContent = reqs.filter(r => r.status === "missing").length;
+  const set = (id, v) => { const n = $(id); if (n) n.textContent = v; };
+  set("count-all", reqs.length);
+  set("count-confirmed", reqs.filter(r => r.status === "confirmed").length);
+  set("count-unclear", reqs.filter(r => r.status === "unclear").length);
+  set("count-missing", reqs.filter(r => r.status === "missing").length);
 }
 
 function setFilter(f) {
@@ -161,8 +181,11 @@ function setFilter(f) {
 
 function renderRequirements() {
   const list = $("requirements-list");
+  if (!list) return;
   const reqs = currentProject.requirements || [];
-  const filtered = activeFilter === "all" ? reqs : reqs.filter(r => r.status === activeFilter);
+  const filtered = activeFilter === "all"
+    ? reqs
+    : reqs.filter(r => r.status === activeFilter);
 
   list.innerHTML = "";
   if (filtered.length === 0) {
@@ -171,7 +194,7 @@ function renderRequirements() {
   }
 
   const notApplicable = new Set(
-    (currentBrief?.not_applicable_requirement_ids) || []
+    (currentBrief && currentBrief.not_applicable_requirement_ids) || []
   );
 
   for (const r of filtered) {
@@ -220,7 +243,9 @@ function renderRequirements() {
 
 function renderQuestions() {
   const list = $("questions-list");
+  if (!list) return;
   list.innerHTML = "";
+
   const qs = (currentProject.questions || []).filter(
     q => q.status === "open" || q.status === "deferred"
   );
@@ -236,9 +261,15 @@ function renderQuestions() {
 }
 
 function renderQuestionCard(q) {
-  const kindBadge = el("span", { class: "question-meta", text: q.kind.toUpperCase() });
-  const priority = el("span", { class: "question-meta", text: `PRIORITY ${Number(q.priority || 0).toFixed(1)}` });
-  const statusBadge = el("span", { class: "question-meta", text: q.status.toUpperCase() });
+  const kindBadge = el("span", { class: "question-meta", text: (q.kind || "").toUpperCase() });
+  const priority = el("span", {
+    class: "question-meta",
+    text: `PRIORITY ${Number(q.priority || 0).toFixed(1)}`,
+  });
+  const statusBadge = el("span", {
+    class: "question-meta",
+    text: (q.status || "").toUpperCase(),
+  });
 
   const top = el("div", { class: "question-top" }, [
     el("div", { class: "question-text", text: q.text }),
@@ -248,14 +279,14 @@ function renderQuestionCard(q) {
   const children = [top];
 
   if (q.why) children.push(el("div", { class: "question-why", text: q.why }));
-  if (q.requirement_ids?.length) {
+
+  if (q.requirement_ids && q.requirement_ids.length) {
     children.push(el("div", {
       class: "question-meta",
       text: "TARGETS " + q.requirement_ids.join(", "),
     }));
   }
 
-  // Answer UI depends on answer_type
   if (q.answer_type === "choice" || q.answer_type === "multi_choice") {
     const options = (q.options || []).filter(o => o.id !== "defer");
     const optsRow = el("div", { class: "question-options" });
@@ -267,11 +298,12 @@ function renderQuestionCard(q) {
         class: "option-btn" + (isSel ? " selected" : ""),
         text: o.label,
         onclick: () => {
-          if (q.answer_type === "choice") selections[q.id] = o.id;
-          else {
+          if (q.answer_type === "choice") {
+            selections[q.id] = o.id;
+          } else {
             const cur = new Set(selections[q.id] || []);
             cur.has(o.id) ? cur.delete(o.id) : cur.add(o.id);
-            selections[q.id] = [...cur];
+            selections[q.id] = Array.from(cur);
           }
           renderQuestions();
         },
@@ -291,8 +323,10 @@ function renderQuestionCard(q) {
     children.push(el("div", { class: "question-answer-row" }, [
       el("input", {
         type: "number",
-        value: selections[q.id] ?? "",
-        oninput: (e) => { selections[q.id] = e.target.value === "" ? "" : Number(e.target.value); },
+        value: selections[q.id] == null ? "" : selections[q.id],
+        oninput: (e) => {
+          selections[q.id] = e.target.value === "" ? "" : Number(e.target.value);
+        },
       }),
     ]));
   } else if (q.answer_type === "date") {
@@ -304,22 +338,194 @@ function renderQuestionCard(q) {
       }),
     ]));
   } else if (q.answer_type === "boolean") {
-    children.push(el("div", { class: "question-answer-row" }, [
-      el("select", {
-        onchange: (e) => { selections[q.id] = e.target.value === "true"; },
-      }, [
-        el("option", { value: "", text: "Choose…" }),
-        el("option", { value: "true", text: "Yes" }),
-        el("option", { value: "false", text: "No" }),
-      ]),
-    ]));
+    const select = el("select", {
+      onchange: (e) => {
+        selections[q.id] = e.target.value === "" ? "" : e.target.value === "true";
+      },
+    }, [
+      el("option", { value: "", text: "Choose…" }),
+      el("option", { value: "true", text: "Yes" }),
+      el("option", { value: "false", text: "No" }),
+    ]);
+    if (selections[q.id] === true) select.value = "true";
+    else if (selections[q.id] === false) select.value = "false";
+    children.push(el("div", { class: "question-answer-row" }, [select]));
   }
 
-  // Action row
-  const actions = el("div", { class: "brief-actions" }, [
+  children.push(el("div", { class: "brief-actions" }, [
     el("button", {
       class: "btn btn-solid",
       text: "Approve",
       onclick: () => submitAnswer(q, "approve"),
     }),
-    el("button",
+    el("button", {
+      class: "btn btn-outline",
+      text: "Defer",
+      onclick: () => submitAnswer(q, "defer"),
+    }),
+    el("button", {
+      class: "btn btn-outline",
+      text: "Reject",
+      onclick: () => submitAnswer(q, "reject"),
+    }),
+  ]));
+
+  return el("div", { class: "question-row" }, children);
+}
+
+// -------- submit answer ---------------------------------------
+function makeDecisionId() {
+  return "DEC-" + Date.now().toString(36) + "-" +
+    Math.random().toString(36).slice(2, 8).toUpperCase();
+}
+
+async function submitAnswer(question, action) {
+  if (!currentProject) return;
+  clearError();
+
+  let answer = null;
+  if (action === "approve") {
+    answer = selections[question.id];
+    const isTyped = ["text", "number", "date", "boolean"].includes(question.answer_type);
+    const blank =
+      answer === undefined ||
+      answer === null ||
+      answer === "" ||
+      (Array.isArray(answer) && answer.length === 0);
+    if (blank && !isTyped) {
+      showError("Pick an option first (or click Defer).");
+      return;
+    }
+    if (isTyped && blank) {
+      showError("Type an answer first (or click Defer).");
+      return;
+    }
+  } else {
+    answer = null;
+  }
+
+  const decision = {
+    id: makeDecisionId(),
+    question_id: question.id,
+    answer,
+    action,
+    requirement_ids: question.requirement_ids || [],
+    resolution: null,
+  };
+
+  try {
+    const updated = await api(
+      `/projects/${encodeURIComponent(currentProject.project_id)}/answers`,
+      { method: "POST", body: decision }
+    );
+    currentProject = updated;
+    delete selections[question.id];
+    renderAll();
+    await loadBrief();
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+// -------- brief -----------------------------------------------
+async function loadBrief() {
+  if (!currentProject) return;
+  try {
+    currentBrief = await api(
+      `/projects/${encodeURIComponent(currentProject.project_id)}/brief`
+    );
+    renderBrief();
+    renderRequirements();   // may flip n/a tags now that brief exists
+  } catch (err) {
+    const status = $("brief-status");
+    if (status) status.textContent = err.message;
+  }
+}
+
+function renderBrief() {
+  const ta = $("brief-markdown");
+  const meta = $("brief-meta");
+  const status = $("brief-status");
+  if (!currentBrief) return;
+
+  const text = currentBrief.edited_markdown != null
+    ? currentBrief.edited_markdown
+    : currentBrief.markdown;
+
+  if (ta) ta.value = text || "";
+
+  if (meta) {
+    meta.innerHTML = "";
+    meta.appendChild(document.createTextNode(
+      "PROJECT " + currentBrief.project_id + " · REV " + (currentBrief.draft_revision || "").slice(0, 12)
+    ));
+    if (currentBrief.edited_markdown != null) {
+      meta.appendChild(document.createTextNode(" · "));
+      meta.appendChild(el("span", {
+        class: currentBrief.edited_markdown_stale ? "stale" : "",
+        text: currentBrief.edited_markdown_stale ? "EDITED (STALE)" : "EDITED",
+      }));
+    }
+  }
+
+  if (status) status.textContent = "";
+}
+
+async function saveBriefEdit() {
+  if (!currentProject || !currentBrief) return;
+  const ta = $("brief-markdown");
+  if (!ta) return;
+
+  try {
+    currentBrief = await api(
+      `/projects/${encodeURIComponent(currentProject.project_id)}/brief/edit`,
+      {
+        method: "PUT",
+        body: {
+          markdown: ta.value,
+          revision: currentBrief.draft_revision,
+        },
+      }
+    );
+    renderBrief();
+    const status = $("brief-status");
+    if (status) status.textContent = "Saved.";
+  } catch (err) {
+    const status = $("brief-status");
+    if (status) status.textContent = err.message;
+  }
+}
+
+async function resetBriefEdit() {
+  if (!currentProject || !currentBrief) return;
+  try {
+    currentBrief = await api(
+      `/projects/${encodeURIComponent(currentProject.project_id)}/brief/edit`,
+      {
+        method: "PUT",
+        body: { markdown: null, revision: currentBrief.draft_revision },
+      }
+    );
+    renderBrief();
+    const status = $("brief-status");
+    if (status) status.textContent = "Reset to generated brief.";
+  } catch (err) {
+    const status = $("brief-status");
+    if (status) status.textContent = err.message;
+  }
+}
+
+function downloadMarkdown() {
+  if (!currentProject) {
+    showError("Analyze a request first.");
+    return;
+  }
+  window.location.href =
+    `/projects/${encodeURIComponent(currentProject.project_id)}/brief/markdown`;
+}
+
+// -------- boot -------------------------------------------------
+document.addEventListener("DOMContentLoaded", () => {
+  initTheme();
+  checkHealth();
+});
