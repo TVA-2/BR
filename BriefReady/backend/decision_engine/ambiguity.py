@@ -38,21 +38,30 @@ def stable_id(prefix: str, *parts: str) -> str:
     return f"{prefix}-{digest}"
 
 
-def generate_cards(state: ProjectState, kind: Literal['interpretation', 'scenario']) -> list[Question]:
+def eligible_ids(state: ProjectState, kind: Literal['interpretation', 'scenario']) -> set[str]:
     # One card of each kind per requirement for the MVP. Part 2 owns follow-ups.
     already_covered = {rid for q in state.questions if q.kind == kind for rid in q.requirement_ids}
-    eligible = {
+    return {
         r.id for r in state.requirements
         if r.id not in already_covered
         and r.polarity != 'exclude'
         and r.source != 'ai_suggestion'
         and (r.status == 'unclear' or (r.status == 'confirmed' and (kind == 'scenario' or r.unresolved)))
     }
+
+
+def generate_cards(state: ProjectState, kind: Literal['interpretation', 'scenario']) -> list[Question]:
+    eligible = eligible_ids(state, kind)
     if not eligible:
         return []
     prompt = INTERPRETATION_PROMPT if kind == 'interpretation' else SCENARIO_PROMPT
-    data = {"eligible_requirement_ids": sorted(eligible), "project": state.model_dump(mode='json')}
+    data = {"eligible_requirement_ids": sorted(eligible), "project": state.model_dump(mode='json', exclude={"edited_markdown", "edited_markdown_base", "intelligence_warning", "pending_adaptive_ids", "clarification_notes"})}
     result = generate_structured(prompt + '\nPROJECT DATA (JSON):\n' + json.dumps(data, ensure_ascii=False), DraftResult)
+    return validate_cards(state, kind, result)
+
+
+def validate_cards(state: ProjectState, kind: Literal['interpretation', 'scenario'], result: DraftResult) -> list[Question]:
+    eligible = eligible_ids(state, kind)
     existing_texts = {normalize(q.text) for q in state.questions}
     existing_ids = {q.id for q in state.questions}
     cards = []

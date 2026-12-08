@@ -7,6 +7,14 @@ from pydantic import BaseModel
 from backend.shared import llm_client
 
 
+@pytest.fixture(autouse=True)
+def isolate_llm_tests(monkeypatch):
+    monkeypatch.setattr(llm_client, "load_dotenv", lambda *a, **k: None)
+    monkeypatch.setenv("BRIEFREADY_LLM_PROVIDERS", "gemini")
+    monkeypatch.setattr(llm_client, "_COOLDOWN", {})
+    monkeypatch.setattr(llm_client, "_LAST", None)
+
+
 class Example(BaseModel):
     value: str
 

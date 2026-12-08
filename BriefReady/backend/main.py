@@ -29,7 +29,7 @@ class BriefEditRequest(BaseModel):
 
 
 def create_app(service: ProjectService | None = None, mode: str | None = None) -> FastAPI:
-    app = FastAPI(title='BriefReady API', version='0.3.0')
+    app = FastAPI(title='BriefReady API', version='0.5.0')
     app.add_middleware(CORSMiddleware,
                        allow_origins=['http://localhost:3000', 'http://127.0.0.1:3000'],
                        allow_methods=['GET', 'POST', 'PUT'], allow_headers=['Content-Type'])
@@ -72,6 +72,11 @@ def create_app(service: ProjectService | None = None, mode: str | None = None) -
     def health():
         return {'status': 'ok', 'mode': mode or os.getenv('BRIEFREADY_MODE', 'live').lower()}
 
+    @app.get('/llm/status')
+    def llm_status():
+        from backend.shared.llm_client import provider_status
+        return provider_status()
+
     @app.post('/projects', response_model=ProjectState, status_code=201)
     def create_project(body: ProjectRequest, svc: ProjectService = Depends(dependency)):
         return svc.analyze_project(body.prompt)
@@ -83,6 +88,14 @@ def create_app(service: ProjectService | None = None, mode: str | None = None) -
     @app.post('/projects/{project_id}/answers', response_model=ProjectState)
     def answer(project_id: str, decision: Decision, svc: ProjectService = Depends(dependency)):
         return svc.submit_answer(project_id, decision)
+
+    @app.post('/projects/{project_id}/intelligence/retry', response_model=ProjectState)
+    def retry_intelligence(project_id: str, svc: ProjectService = Depends(dependency)):
+        return svc.retry_intelligence(project_id)
+
+    @app.post('/projects/{project_id}/explore/{requirement_id}/{kind}', response_model=ProjectState)
+    def explore(project_id: str, requirement_id: str, kind: str, svc: ProjectService = Depends(dependency)):
+        return svc.explore(project_id, requirement_id, kind)
 
     @app.get('/projects/{project_id}/brief', response_model=ProjectBrief)
     def brief(project_id: str, svc: ProjectService = Depends(dependency)):

@@ -61,6 +61,7 @@ class Decision(Contract):
     action: Literal["approve", "reject", "defer"]
     requirement_ids: list[str] = Field(default_factory=list)
     resolution: Resolution | None = None
+    record_only: bool = False  # Explicit opt-out of automatic field resolution.
 
 class SemanticLock(Contract):
     must_implement: list[str] = Field(default_factory=list)
@@ -75,6 +76,9 @@ class ProjectState(Contract):
     questions: list[Question] = Field(default_factory=list)
     decisions: list[Decision] = Field(default_factory=list)
     clarification_notes: list[str] = Field(default_factory=list)
+    intelligence_pending: bool = False
+    pending_adaptive_ids: list[str] = Field(default_factory=list)
+    intelligence_warning: str | None = None
     edited_markdown: str | None = None
     edited_markdown_base: str | None = None
 

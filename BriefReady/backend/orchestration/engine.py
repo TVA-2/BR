@@ -38,6 +38,37 @@ class ProjectService:
             self.repository.save(after, version)
         return after
 
+    def retry_intelligence(self, project_id: str) -> ProjectState:
+        before, version = self.repository.load(project_id)
+        after = self.workflow.retry_pending(before)
+        if after != before:
+            self.repository.save(after, version)
+        return after
+
+    def explore(self, project_id: str, requirement_id: str, kind: str) -> ProjectState:
+        from .state import merge_questions
+        from backend.decision_engine.ambiguity import eligible_ids
+        before, version = self.repository.load(project_id)
+        if kind not in ('interpretation', 'scenario'):
+            raise ValueError('Unknown exploration kind.')
+        if requirement_id not in {r.id for r in before.requirements}:
+            raise ValueError('Unknown requirement.')
+        from backend.shared.conditions import not_applicable_ids
+        if requirement_id in not_applicable_ids(before) or requirement_id not in eligible_ids(before, kind):
+            return before
+        focused = before.model_copy(deep=True)
+        # The original prompt is retained; limit target scope to one requirement.
+        focused.requirements = [r for r in focused.requirements if r.id == requirement_id]
+        fn = self.engines.interpretations if kind == 'interpretation' else self.engines.scenarios
+        candidates = [q for q in fn(focused) if q.kind == kind and q.requirement_ids == [requirement_id]]
+        after = before.model_copy(deep=True)
+        merge_questions(after, candidates)
+        data = self.workflow.map_dependencies({'project': after})
+        after = self.workflow.rank(data)['project']
+        if after != before:
+            self.repository.save(after, version)
+        return after
+
     def generate_brief(self, project_id: str) -> ProjectBrief:
         state = self.get_project(project_id)
         return build_brief(state, self.engines.lock(state.model_copy(deep=True)))
@@ -68,7 +99,7 @@ def get_service() -> ProjectService:
     path = os.getenv('BRIEFREADY_DB_PATH') or ROOT / 'data' / f'briefready_{mode}.sqlite3'
     use_langgraph = os.getenv('BRIEFREADY_USE_LANGGRAPH', 'true').strip().lower() not in {'0', 'false', 'no'}
     return ProjectService(ProjectRepository(path), engines, use_langgraph=use_langgraph,
-                          profile=os.getenv("BRIEFREADY_WORKFLOW", "advanced").strip().lower())
+                          profile=os.getenv("BRIEFREADY_WORKFLOW", "optimized").strip().lower())
 
 
 def analyze_project(prompt: str) -> ProjectState:

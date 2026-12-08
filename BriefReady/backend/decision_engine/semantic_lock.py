@@ -1,7 +1,7 @@
 """Derive scope boundaries from the registry, never from option implications."""
 from backend.shared.schemas import ProjectState, SemanticLock, Requirement
 from .ambiguity import normalize, stable_id
-from .approvals import answer_label, _scope_choice
+from .approvals import answer_label, _scope_choice, _field_resolution
 from backend.shared.conditions import not_applicable_ids, condition_status
 
 
@@ -33,10 +33,14 @@ def _supported(state: ProjectState, req: Requirement) -> bool:
     if _scope_choice(q, req, decision, label) == req.polarity:
         return req.evidence == (label or f'Rejected: {q.text}')
     if decision.action == 'approve' and req.polarity == 'include' and req.evidence == label:
-        # Narrow field resolution: the question must name the field exactly.
-        field, sep, value = req.description.rpartition(': ')
-        return bool(sep and value == label and q.answer_type in ('date', 'number', 'text')
-                    and normalize(q.text).rstrip('.!?') == 'what is the ' + normalize(field).rstrip('.!?'))
+        # Reconstruct the pre-resolution field to validate the same automatic
+        # rule used by the decision engine (including paraphrased dates).
+        suffix = ': ' + label
+        if not req.description.endswith(suffix):
+            return False
+        field = req.description[:-len(suffix)]
+        original = req.model_copy(update={'description': field, 'status': 'unclear', 'polarity': 'undecided', 'unresolved': []})
+        return _field_resolution(q, original, decision, label) is not None
     return False
 
 

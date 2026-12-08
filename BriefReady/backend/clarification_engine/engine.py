@@ -30,6 +30,10 @@ def generate_questions(original_prompt: str, requirements: list[RequirementInput
         'confirmed_requirements': [r.model_dump() for r in requirements if r.status == 'confirmed'],
     }
     result = generate_structured(QUESTION_PROMPT + json.dumps(payload, ensure_ascii=False), QuestionSet)
+    return validate_initial_questions(result, targets)
+
+
+def validate_initial_questions(result: QuestionSet, targets: list[RequirementInput]) -> QuestionSet:
     valid_ids = {r.id for r in targets}
     seen = set()
     clean = []

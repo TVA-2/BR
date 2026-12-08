@@ -24,6 +24,7 @@ class Engines:
     lock: Callable[[ProjectState], SemanticLock]
     adaptive_questions: Callable[[ProjectState, Decision], QuestionOutput] | None = None
     coverage: Callable[[ProjectState], list[Question]] | None = None
+    combined: Callable[[ProjectState], QuestionOutput] | None = None
 
 
 def _merge_question_output(project: ProjectState, output: QuestionOutput) -> None:
@@ -49,6 +50,8 @@ def live_engines() -> Engines:
         coverage_questions,
     )
 
+    from .combined import combined_questions
+
     return Engines(
         analyze=p1.analyze_requirements,
         dependencies=map_explicit_question_dependencies,
@@ -60,6 +63,7 @@ def live_engines() -> Engines:
         lock=p3.get_semantic_lock,
         adaptive_questions=generate_adaptive_clarification_questions,
         coverage=coverage_questions,
+        combined=combined_questions,
     )
 
 
@@ -72,8 +76,8 @@ class FlowState(TypedDict):
 class Workflow:
     def __init__(self, engines: Engines, use_langgraph: bool = True, profile: str = "advanced"):
         self.engines = engines
-        if profile not in ("core", "advanced"):
-            raise ValueError("Workflow must be core or advanced.")
+        if profile not in ("core", "advanced", "optimized"):
+            raise ValueError("Workflow must be core, advanced or optimized.")
         self.profile = profile
         self.compiled = self.build_graph() if use_langgraph else None
 
@@ -93,10 +97,62 @@ class Workflow:
         else:
             recorded = after.decisions[-1] if after.decisions else decision
             if self.engines.adaptive_questions is not None and recorded.action == 'approve':
-                output = self.engines.adaptive_questions(prepare_ranking(after), recorded)
-                _merge_question_output(after, output)
+                if self.profile == 'optimized':
+                    self.try_adaptive(after, recorded)
+                else:
+                    output = self.engines.adaptive_questions(prepare_ranking(after), recorded)
+                    _merge_question_output(after, output)
             route = 'rank' if recorded.action == 'defer' else 'refresh'
         return {'project': after, 'route': route}
+
+    def try_adaptive(self, project: ProjectState, decision: Decision):
+        from backend.shared.llm_client import LLMError
+        try:
+            output = self.engines.adaptive_questions(prepare_ranking(project), decision)
+            _merge_question_output(project, output)
+        except LLMError as exc:
+            if decision.id not in project.pending_adaptive_ids:
+                project.pending_adaptive_ids.append(decision.id)
+            project.intelligence_warning = 'Answer saved. AI follow-up generation is pending: ' + str(exc)
+        else:
+            project.pending_adaptive_ids = [x for x in project.pending_adaptive_ids if x != decision.id]
+            if not project.pending_adaptive_ids and not project.intelligence_pending:
+                project.intelligence_warning = None
+
+    def combined(self, data: FlowState):
+        from backend.shared.llm_client import LLMError
+        project = data['project'].model_copy(deep=True)
+        try:
+            if self.engines.combined is not None:
+                _merge_question_output(project, self.engines.combined(project.model_copy(deep=True)))
+            else:
+                # Mock engines only: retain fixture behaviour without a cloud call.
+                for fn in (self.engines.questions, self.engines.interpretations, self.engines.scenarios):
+                    _merge_question_output(project, fn(project.model_copy(deep=True)))
+        except LLMError as exc:
+            project.intelligence_pending = True
+            project.intelligence_warning = 'Requirements saved. Optional AI question generation is pending: ' + str(exc)
+        else:
+            project.intelligence_pending = False
+            if not project.pending_adaptive_ids:
+                project.intelligence_warning = None
+        return {'project': project}
+
+    def retry_pending(self, project: ProjectState):
+        data = {'project': project.model_copy(deep=True)}
+        if data['project'].intelligence_pending:
+            data.update(self.combined(data))
+        # Stop after the first repeated failure; don't burn quota retrying every turn.
+        for did in list(data['project'].pending_adaptive_ids):
+            if data['project'].intelligence_pending:
+                break
+            d = next((d for d in data['project'].decisions if d.id == did), None)
+            if d is not None and self.engines.adaptive_questions is not None:
+                self.try_adaptive(data['project'], d)
+                if did in data['project'].pending_adaptive_ids:
+                    break
+        data.update(self.map_dependencies(data))
+        return self.rank(data)['project']
 
     def map_dependencies(self, data: FlowState):
         project = data['project'].model_copy(deep=True)
@@ -144,10 +200,15 @@ class Workflow:
             ('interpretations', self.interpretations),
             ('scenarios', self.scenarios),
             ('questions', self.questions),
+            ('combined', self.combined),
             ('map_dependencies', self.map_dependencies),
             ('rank', self.rank),
         ]:
-            if self.profile == "core" and name in ("interpretations", "scenarios"):
+            if name in ("interpretations", "scenarios") and self.profile != "advanced":
+                continue
+            if name == "questions" and self.profile == "optimized":
+                continue
+            if name == "combined" and self.profile != "optimized":
                 continue
             builder.add_node(name, fn)
 
@@ -156,7 +217,7 @@ class Workflow:
             lambda state: 'answer' if state.get('decision') is not None else 'new',
             {'answer': 'apply_decision', 'new': 'extract'},
         )
-        builder.add_edge('extract', 'interpretations' if self.profile == 'advanced' else 'questions')
+        builder.add_edge('extract', {'advanced': 'interpretations', 'core': 'questions', 'optimized': 'combined'}[self.profile])
         if self.profile == 'advanced':
             builder.add_edge('interpretations', 'scenarios')
             builder.add_conditional_edges(
@@ -164,7 +225,7 @@ class Workflow:
                 lambda state: 'refresh' if state.get('route') == 'refresh' else 'new',
                 {'new': 'questions', 'refresh': 'map_dependencies'},
             )
-        builder.add_edge('questions', 'map_dependencies')
+        builder.add_edge('combined' if self.profile == 'optimized' else 'questions', 'map_dependencies')
         builder.add_edge('map_dependencies', 'rank')
         builder.add_conditional_edges(
             'apply_decision',
@@ -196,7 +257,7 @@ class Workflow:
         # the initial set is not regenerated on every turn.
         nodes = [self.interpretations, self.scenarios] if self.profile == "advanced" else []
         if is_new_project:
-            nodes.append(self.questions)
+            nodes.append(self.combined if self.profile == "optimized" else self.questions)
         nodes.extend([self.map_dependencies, self.rank])
         for fn in nodes:
             data.update(fn(data))

@@ -1,34 +1,83 @@
-async function analyzeRequest() {
-  const input = document.getElementById("client-input");
-  const errEl = document.getElementById("error-msg");
-  const btn = document.getElementById("analyze-btn");
-  const prompt = input.value.trim();
-  if (!prompt) { errEl.textContent = "Paste a prompt first."; errEl.classList.remove("hidden"); return; }
-  btn.disabled = true;
-  btn.textContent = "Analyzing...";
-  try {
-    const res = await fetch("/projects", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "HTTP " + res.status);
-    window.__lastState = data;
-    console.log("OK:", data);
-    errEl.textContent = "OK. Project " + data.project_id + ", " + data.requirements.length + " requirements.";
-    errEl.style.color = "green";
-    errEl.classList.remove("hidden");
-  } catch (e) {
-    errEl.textContent = "Error: " + e.message;
-    errEl.classList.remove("hidden");
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Analyze request";
+'use strict';
+const $ = id => document.getElementById(id);
+const EXAMPLE = 'Build a bakery website with online cake ordering. We might offer home delivery or pickup. Orders need a confirmation workflow. The launch date is not decided.';
+let project = null, brief = null, busy = false, editorBaseline = '';
+function node(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined && text !== null) n.textContent = String(text); if (cls) n.className = cls; return n; }
+function append(parent, ...children) { parent.append(...children); return parent; }
+function message(text, error = false) { $('message').textContent = text; $('message').className = error ? 'error' : ''; }
+function list(items, empty='None recorded.') { if (!items.length) return node('p',empty,'muted'); const ul=node('ul'); items.forEach(x=>ul.append(node('li',x))); return ul; }
+function tag(text, cls='') { return node('span',text,`tag ${cls}`); }
+function btn(text,fn,cls='secondary'){const b=node('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;}
+async function api(path, method='GET', body) {
+  const response = await fetch(path, {method, headers: body === undefined ? {} : {'Content-Type':'application/json'}, ...(body===undefined?{}:{body:JSON.stringify(body)})});
+  let value; try { value=await response.json(); } catch { throw Error(`Unexpected response (HTTP ${response.status}).`); }
+  if (!response.ok) { const detail=typeof value.detail==='string'?value.detail:JSON.stringify(value.detail||value); throw Error(`HTTP ${response.status}: ${detail}`); } return value;
+}
+function path(suffix=''){return `/projects/${encodeURIComponent(project.project_id)}${suffix}`;}
+function setBusy(on){busy=on;document.querySelectorAll('button').forEach(b=>b.disabled=on);if(!on && brief){$('saved').disabled=brief.edited_markdown===null;}}
+async function run(work, text){if(busy)return;setBusy(true);message(text);try{await work();message(project?.intelligence_warning || 'Saved and up to date.');}catch(e){message(e.message,true);}finally{setBusy(false);refreshProvider();}}
+function dirty(){return $('brief').value!==editorBaseline;}
+function preserveEditor(){return !project || !dirty() || confirm('The editor contains unsaved changes. Continue and reload the saved draft? Cancel to save or copy your text first.');}
+function updateEditor(value){$('brief').value=value;editorBaseline=value;}
+function changeSummary(old,next){if(!old)return '';const before=new Map(old.questions.map(q=>[q.id,q.status]));const activated=next.questions.filter(q=>q.status==='open' && before.get(q.id)!=='open');const removed=next.questions.filter(q=>q.status==='inactive' && before.get(q.id)==='open');const out=[];const oldReq=new Map(old.requirements.map(r=>[r.id,r.status]));const confirmed=next.requirements.filter(r=>oldReq.has(r.id)&&oldReq.get(r.id)!=='confirmed'&&r.status==='confirmed');if(confirmed.length)out.push('Confirmed in evidence registry: '+confirmed.map(r=>r.description).join(' · '));if(activated.length)out.push('Activated / added: '+activated.map(q=>q.text).join(' · '));if(removed.length)out.push('Deactivated: '+removed.map(q=>q.text).join(' · '));return out.join('\n')||'Decision recorded. Requirements and priorities refreshed.';}
+async function show(next, previous=null){const b=await api(`/projects/${encodeURIComponent(next.project_id)}/brief`);project=next;brief=b;$('workspace').hidden=false;$('project-id').value=project.project_id;$('pid').textContent=project.project_id;$('changes').textContent=changeSummary(previous,next);render();updateEditor(brief.edited_markdown!==null&&!brief.edited_markdown_stale?brief.edited_markdown:brief.markdown);}
+function render(){
+  const na=new Set(brief.not_applicable_requirement_ids||[]);
+  const intelligence=$('intelligence-status'); intelligence.replaceChildren();
+  if(project.intelligence_pending || project.pending_adaptive_ids?.length){
+    intelligence.append(node('p',project.intelligence_warning || 'AI generation is pending. Your saved work is safe.','muted'));
+    intelligence.append(btn('Retry pending AI questions',()=>{if(!preserveEditor())return;const old=project;run(async()=>show(await api(path('/intelligence/retry'),'POST'),old),'Retrying only pending question generation…');}));
   }
-}
 
-function loadDemo() {
-  document.getElementById("client-input").value =
-    "Build a bakery website with online cake ordering. We might offer home delivery or pickup. Orders need a confirmation workflow. The launch date is not decided.";
+  const stats=$('stats');stats.replaceChildren();
+  for(const [label,n] of [['Confirmed',project.requirements.filter(r=>r.status==='confirmed').length],['Unclear',project.requirements.filter(r=>r.status==='unclear'&&!na.has(r.id)).length],['Missing',project.requirements.filter(r=>r.status==='missing'&&!na.has(r.id)).length],['Open decisions',project.questions.filter(q=>q.status==='open'||q.status==='deferred').length]])stats.append(append(node('div',null,'stat'),node('span',label),node('strong',n)));
+  const reg=$('requirements');reg.replaceChildren();
+  for(const r of project.requirements){const card=node('article',null,'req');const status=na.has(r.id)?'Not applicable':r.status+(r.polarity==='exclude'?' · Exclude':'');append(card,append(node('div',null,'req-top'),node('span',r.id,'muted'),tag(status,r.polarity==='exclude'?'exclude':r.status)),node('h3',r.description),node('p',`Source: ${r.source.replaceAll('_',' ')}${r.decision_id?' · '+r.decision_id:''}`,'muted'));if(r.original_evidence&&r.original_evidence!==r.evidence)card.append(node('blockquote',`Original quote: ${r.original_evidence}`,'quote'));if(r.evidence)card.append(node('blockquote',`${r.source==='client_decision'?'Approved answer':'Evidence'}: ${r.evidence}`,'quote'));if(r.unresolved.length&&!na.has(r.id))card.append(list(r.unresolved));
+    if(!na.has(r.id)&&r.polarity!=='exclude'&&r.source!=='ai_suggestion'){
+      const bar=node('div',null,'button-row');
+      for(const [kind,label,eligible] of [['interpretation','Explore alternative realities',r.status==='unclear'||r.status==='confirmed'&&r.unresolved.length>0],['scenario','Explore edge cases',r.status==='unclear'||r.status==='confirmed']]){
+        if(eligible&&!project.questions.some(q=>q.kind===kind&&q.requirement_ids.includes(r.id)))bar.append(btn(label,()=>{if(!preserveEditor())return;const old=project;run(async()=>{const next=await api(path('/explore/'+encodeURIComponent(r.id)+'/'+kind),'POST');await show(next,old);if(!next.questions.some(q=>q.kind===kind&&q.requirement_ids.includes(r.id)))$('changes').textContent='No additional useful '+kind+' was generated for this requirement. You can continue clarifying.';},'Generating one focused set of alternatives…');}));
+      }if(bar.children.length)card.append(bar);
+    }reg.append(card);}
+  const questions=$('questions');questions.replaceChildren();const active=project.questions.filter(q=>q.status==='open'||q.status==='deferred');if(!active.length)questions.append(node('p','No active questions. Review pending requirements in the scope boundaries before treating the brief as final.','muted'));active.forEach(q=>questions.append(questionCard(q)));
+  const hist=$('history');hist.replaceChildren();for(const q of project.questions.filter(q=>q.status==='inactive'||q.status==='answered')){const el=node('div',null,'history-item');append(el,tag(q.status),node('p',q.text),node('p',q.condition_issue||''));const prior=[...project.decisions].reverse().find(d=>d.question_id===q.id);const target=q.requirement_ids.length===1?project.requirements.find(r=>r.id===q.requirement_ids[0]):null;if(q.status==='answered'&&q.kind!=='scenario'&&prior?.action==='approve'&&prior.resolution?.mode!=='full'&&target&&target.status!=='confirmed'&&target.polarity!=='exclude'){el.append(node('p','This answer is recorded, but the linked requirement remains unresolved. Review it if the answer settles the entire item.','muted'));for(const [pol,label] of [['include','Confirm linked requirement'],['exclude','Confirm exclusion']])el.append(btn(label,()=>{if(!preserveEditor()||!confirm('Does the recorded answer explicitly settle the entire requirement: '+target.description+'?'))return;const old=project;run(async()=>{const next=await api(path('/answers'),'POST',{id:crypto.randomUUID(),question_id:q.id,answer:prior.answer,action:'approve',requirement_ids:q.requirement_ids,resolution:{requirement_id:target.id,mode:'full',polarity:pol}});await show(next,old);},'Confirming the original requirement…');}));}hist.append(el);}for(const d of project.decisions){const q=project.questions.find(x=>x.id===d.question_id);const values=Array.isArray(d.answer)?d.answer:[d.answer];const labels=values.map(v=>q?.options.find(o=>o.id===v)?.label??(typeof v==='string'&&v.startsWith('other:')?v.slice(6):v)).filter(v=>v!==null).join(', ');hist.append(append(node('div',null,'history-item'),node('strong',q?.text||d.question_id),node('p',`${d.action} · ${labels||'No answer'}${d.resolution?' · '+d.resolution.mode+' resolution':''}`)));}if(!hist.children.length)hist.append(node('p','No history yet.','muted'));
+  $('dependencies').replaceChildren(list(project.dependencies.map(d=>`${d.prerequisite_id} → ${d.dependent_id} (${d.kind})${d.condition?' · '+d.condition:''}`)));
+  const lock=$('lock');lock.replaceChildren();for(const [name,field,cls] of [['Must implement','must_implement','include'],['Must not implement','must_not_implement','exclude'],['Requires approval','requires_approval','pending']])lock.append(append(node('div',null,'lock-group'),node('h3',name,cls),list(brief.semantic_lock[field])));
+  if(project.clarification_notes.length)lock.append(append(node('div',null,'lock-group'),node('h3','Coverage notes'),list(project.clarification_notes)));
+  $('brief-note').textContent=brief.edited_markdown_stale?'A saved edit is based on an earlier project state. It is preserved, but the editor shows the current generated brief. Load the saved edit to reconcile it manually before saving again.':'The generated brief remains grounded in the requirement registry. A saved edit is a separate draft.';
+  $('saved').disabled=brief.edited_markdown===null;
+  const checklist=$('checklist');checklist.replaceChildren(node('h3','Deliverable checklist'));for(const d of brief.deliverables)checklist.append(append(node('div',null,'history-item'),tag(d.status,d.status==='ready'?'include':'pending'),node('p',d.description),list(d.acceptance_criteria)));
 }
+function questionCard(q){
+  const form=node('form',null,'question');form.dataset.qid=q.id;const kind=q.kind==='interpretation'?'Parallel Reality':q.kind==='scenario'?'Scenario clarification':'Clarification';append(form,tag(kind),node('span',`  Priority ${Number(q.priority).toFixed(1)} · ${q.status}`, 'muted'),node('h3',q.text));if(q.why)form.append(node('p',q.why,'muted'));const targets=project.requirements.filter(r=>q.requirement_ids.includes(r.id));form.append(node('p','Linked: '+targets.map(r=>r.description).join(' · '),'muted'));
+  let readAnswer;let chosen=[];let otherInput=null;
+  if(q.answer_type==='choice'||q.answer_type==='multi_choice'){
+    const options=node('div',null,q.kind==='interpretation'?'options reality':'options');
+    const type=q.answer_type==='choice'?'radio':'checkbox';
+    function opt(value,label,imp=[]){const input=node('input');input.type=type;input.name='answer';input.value=value;chosen.push(input);const body=append(node('div'),node('div',label));if(imp.length)body.append(node('div','Proposed implications (not approved):','imp'),list(imp));options.append(append(node('label',null,'option'),input,body));return input;}
+    q.options.filter(o=>o.id!=='defer').forEach(o=>opt(o.id,o.label,o.implications||[]));
+    const otherToken='__custom_ui__';if(q.allow_other){const input=opt(otherToken,'Other / custom answer');otherInput=node('input');otherInput.type='text';otherInput.placeholder='Enter your own answer';otherInput.hidden=true;otherInput.maxLength=4000;options.append(otherInput);options.addEventListener('change',()=>otherInput.hidden=!input.checked);}
+    form.append(options);readAnswer=()=>{const values=chosen.filter(i=>i.checked).map(i=>i.value===otherToken?'other:'+otherInput.value.trim():i.value);if(!values.length||values.includes('other:'))throw Error('Choose an answer or enter a custom answer.');return type==='radio'?values[0]:values;};
+  }else if(q.answer_type==='boolean'){const s=node('select');s.append(new Option('Select an answer',''),new Option('Yes','true'),new Option('No','false'));form.append(s);readAnswer=()=>{if(!s.value)throw Error('Select Yes or No.');return s.value==='true';};}
+  else{const input=node(q.answer_type==='text'?'textarea':'input');if(q.answer_type==='text'){input.rows=2;input.maxLength=4000;}else{input.type=q.answer_type==='date'?'date':'number';if(q.answer_type==='number')input.step='any';}form.append(input);readAnswer=()=>{if(!input.value.trim())throw Error('Enter an answer.');if(q.answer_type==='number'){const n=Number(input.value);if(!Number.isFinite(n))throw Error('Enter a finite number.');return n;}return input.value.trim();};}
+  let resolution=()=>null;let recordOnly=()=>false;
+  if(targets.length===1&&targets[0].polarity!=='exclude'){
+    const r=targets[0],box=node('div',null,'resolution');box.append(node('h3','How should this answer update the requirement?'),node('p','Choose only what the client has explicitly decided. Answering a detail does not authorize its parent feature.','muted'));const sel=node('select');sel.append(new Option('Automatically resolve direct field / scope answers','auto'),new Option('Record answer only (keep other scope unresolved)','rule'));if(q.kind==='scenario'||q.resolution_hint==='detail'&&q.answer_type!=='date'||q.kind==='interpretation'&&q.resolution_hint==='rule')sel.value='rule';if(q.kind!=='scenario'&&r.status!=='confirmed'){sel.append(new Option('Fully resolve as included / decided','include'),new Option('Explicitly exclude this entire requirement','exclude'));}if(r.unresolved.length)sel.append(new Option('Resolve selected existing details only','detail'));box.append(sel);const details=node('div');details.hidden=true;const checks=[];for(const detail of r.unresolved){const c=node('input');c.type='checkbox';c.value=detail;checks.push(c);details.append(append(node('label',null,'detail-option'),c,node('span',detail)));}box.append(details);sel.addEventListener('change',()=>details.hidden=sel.value!=='detail');box.append(node('p','Automatic mode updates the existing requirement when the answer settles a direct field or scope. If it does not, you can explicitly choose full resolution here or review the recorded answer in History. For a partial answer, select record only or specific details.','muted'));form.append(box);recordOnly=()=>sel.value==='rule';resolution=()=>{if(sel.value==='rule'||sel.value==='auto')return null;if(sel.value==='detail'){const selected=checks.filter(c=>c.checked).map(c=>c.value);if(!selected.length)throw Error('Select the exact details resolved by this answer.');return {requirement_id:r.id,mode:'detail',details:selected};}return {requirement_id:r.id,mode:'full',polarity:sel.value};};
+  }
+  async function send(action){if(!preserveEditor())return;let answer=null,res=null;try{if(action==='approve'){answer=readAnswer();res=resolution();}}catch(e){message(e.message,true);return;}const old=project;await run(async()=>{const next=await api(path('/answers'),'POST',{id:crypto.randomUUID(),question_id:q.id,answer,action,requirement_ids:q.requirement_ids,resolution:res,record_only:action==='approve'&&recordOnly()});await show(next,old);},'Recording decision and updating questions…');}
+  const bar=node('div',null,'button-row');const submit=node('button',q.kind==='interpretation'?'Choose interpretation':'Submit answer');submit.type='submit';append(bar,submit,btn(q.status==='deferred'?'Keep deferred':'Decide later',()=>send('defer')),btn('Reject question / proposal',()=>{if(confirm('Reject this question or proposal? This does not automatically exclude the linked feature unless it is an explicit scope question.'))send('reject');}));form.append(bar);form.addEventListener('submit',e=>{e.preventDefault();send('approve');});return form;
+}
+$('example').addEventListener('click',()=>{$('prompt').value=EXAMPLE;});
+$('create').addEventListener('submit',e=>{e.preventDefault();if(!preserveEditor())return;run(async()=>show(await api('/projects','POST',{prompt:$('prompt').value})),'Analyzing request and generating questions…');});
+$('load').addEventListener('click',()=>{const id=$('project-id').value.trim();if(!id||!preserveEditor())return;run(async()=>show(await api(`/projects/${encodeURIComponent(id)}`)),'Loading project…');});
+$('reload').addEventListener('click',()=>{if(preserveEditor())run(async()=>show(await api(path())),'Reloading project…');});
+async function copy(text){try{await navigator.clipboard.writeText(text);message('Copied.');}catch{message('Clipboard unavailable. Select and copy the text manually.',true);}}
+$('copy-id').addEventListener('click',()=>copy(project.project_id));$('copy').addEventListener('click',()=>copy($('brief').value));
+$('generated').addEventListener('click',()=>{if(preserveEditor())updateEditor(brief.markdown);});$('saved').addEventListener('click',()=>{if(preserveEditor()&&brief.edited_markdown!==null)updateEditor(brief.edited_markdown);});
+$('save').addEventListener('click',()=>run(async()=>{brief=await api(path('/brief/edit'),'PUT',{markdown:$('brief').value,revision:brief.draft_revision});render();updateEditor(brief.edited_markdown);},'Saving edited draft…'));
+function download(text,name,type){const url=URL.createObjectURL(new Blob([text],{type}));const a=node('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+$('download').addEventListener('click',()=>download($('brief').value,'briefready-draft.md','text/markdown'));
+$('json-download').addEventListener('click',()=>download(JSON.stringify(brief,null,2),'briefready-structured.json','application/json'));
+let liveMode=false;
+async function refreshProvider(){if(!liveMode)return;try{const s=await api('/llm/status');$('mode').textContent=s.last_success?'LIVE · Last AI: '+s.last_success.provider:'LIVE · '+s.order.join(' → ');$('mode').title='Last successful provider in this server process; not a live health check.';}catch{}}
+api('/health').then(x=>{liveMode=x.mode!=='mock';$('mode').textContent=liveMode?'LIVE · AI gateway':'OFFLINE DEMO · fixture data';if(!liveMode)$('prompt').value=EXAMPLE;refreshProvider();}).catch(e=>message(e.message,true));

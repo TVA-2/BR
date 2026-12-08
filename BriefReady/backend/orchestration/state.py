@@ -83,6 +83,15 @@ def prepare_ranking(state: ProjectState) -> ProjectState:
             q.condition_issue = 'Linked requirements are already fully resolved.'
         if targets and targets <= excluded:
             q.condition_issue = 'Linked scope is explicitly excluded.'
+        if q.id.startswith('REVIEW-') and q.status != 'deferred':
+            covered = {rid for other in copy.questions
+                       if other.id != q.id and not other.id.startswith('REVIEW-')
+                       and other.status != 'answered'
+                       and condition_status(copy, other)[0] == 'active'
+                       for rid in other.requirement_ids}
+            if targets and targets <= covered:
+                unavailable = True
+                q.condition_issue = 'Replaced by a more specific generated question.'
         # Deferred status is historical, not terminal. Keep it visible when eligible.
         if unavailable:
             q.status = 'inactive'
