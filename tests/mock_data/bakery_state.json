@@ -1,0 +1,15 @@
+{
+  "project_id": "demo-001",
+  "original_prompt": "Build a bakery website. Customers should be able to order cakes online. Maybe add online payments. Customers must not be forced to create an account.",
+  "requirements": [
+    {"id":"REQ-001","description":"Online cake ordering","status":"confirmed","source":"client_prompt","evidence":"Customers should be able to order cakes online.","polarity":"include","unresolved":["Order confirmation method"]},
+    {"id":"REQ-002","description":"Online payments","status":"unclear","source":"client_prompt","evidence":"Maybe add online payments.","polarity":"undecided"},
+    {"id":"REQ-003","description":"Launch deadline","status":"missing","source":"ai_suggestion","evidence":null,"polarity":"undecided"},
+    {"id":"REQ-004","description":"Mandatory customer account creation","status":"confirmed","source":"client_prompt","evidence":"Customers must not be forced to create an account.","polarity":"exclude"}
+  ],
+  "questions": [
+    {"id":"Q-001","requirement_ids":["REQ-002"],"text":"How should customers pay?","answer_type":"choice","options":[{"id":"online","label":"Online payment"},{"id":"store","label":"Payment at store only"},{"id":"both","label":"Both"},{"id":"defer","label":"Not decided yet"}],"why":"Determines whether online payment functionality is needed.","impact":5,"risk":4,"effort":1},
+    {"id":"Q-002","requirement_ids":["REQ-003"],"text":"What is the launch deadline?","answer_type":"date"},
+    {"id":"Q-003","requirement_ids":["REQ-001"],"text":"How should orders be confirmed?","kind":"interpretation","answer_type":"choice","options":[{"id":"instant","label":"Instant confirmation"},{"id":"manual","label":"Owner approval"},{"id":"defer","label":"Not decided yet"}]}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "project_id": "adaptive-demo",
+  "original_prompt": "Build a bakery website with online cake ordering. We might offer home delivery or pickup. Orders need a confirmation workflow. The launch date is not decided.",
+  "requirements": [
+    {"id":"R-ORDER","description":"Online cake ordering","status":"confirmed","source":"client_prompt","evidence":"online cake ordering","polarity":"include","unresolved":["Order confirmation method"]},
+    {"id":"R-DELIVERY","description":"Fulfilment method","status":"unclear","source":"client_prompt","evidence":"We might offer home delivery or pickup.","polarity":"undecided"},
+    {"id":"R-RADIUS","description":"Delivery radius","status":"missing","source":"ai_suggestion","polarity":"undecided"},
+    {"id":"R-DATE","description":"Launch date","status":"unclear","source":"client_prompt","evidence":"The launch date is not decided.","polarity":"undecided"}
+  ],
+  "questions": [
+    {"id":"Q-DELIVERY","requirement_ids":["R-DELIVERY"],"text":"How should customers receive their orders?","answer_type":"choice","resolution_hint":"field","options":[{"id":"pickup","label":"Pickup only"},{"id":"delivery","label":"Home delivery only"},{"id":"both","label":"Pickup and home delivery"},{"id":"defer","label":"Not decided yet"}],"why":"Controls the fulfilment workflow and subsequent delivery questions.","impact":5,"risk":5,"effort":1},
+    {"id":"Q-RADIUS","requirement_ids":["R-RADIUS"],"text":"What maximum delivery radius should be offered (km)?","answer_type":"number","resolution_hint":"field","depends_on":"Q-DELIVERY","show_if":"[\"delivery\",\"both\"]","why":"Only needed if home delivery is offered.","impact":4,"risk":3,"effort":1},
+    {"id":"Q-DATE","requirement_ids":["R-DATE"],"text":"What is your preferred launch date?","answer_type":"date","resolution_hint":"field","impact":3,"risk":3,"effort":1},
+    {"id":"Q-REALITY","requirement_ids":["R-ORDER"],"kind":"interpretation","text":"How should orders be confirmed?","answer_type":"choice","resolution_hint":"detail","options":[{"id":"instant","label":"Instant confirmation","implications":["Customer submits order → availability check → confirmation","Proposed impact: stock availability must be reliable."]},{"id":"manual","label":"Owner approval","implications":["Customer submits request → owner reviews → approval","Proposed impact: customers may need a pending status."]},{"id":"defer","label":"Not decided yet"}],"why":"These choices produce different order workflows.","impact":5,"risk":4,"effort":1},
+    {"id":"Q-SCENARIO","requirement_ids":["R-ORDER"],"kind":"scenario","text":"Two customers request the last cake at the same time. What should happen?","answer_type":"choice","options":[{"id":"first","label":"First accepted order wins"},{"id":"owner","label":"Owner allocates the cake"},{"id":"defer","label":"Not decided yet"}],"why":"Reveals an inventory conflict rule.","impact":4,"risk":4,"effort":1}
+  ]
+}

@@ -1,0 +1,1 @@
+{"excludeFiles":[".env",".env.*","**/.env","**/.env.*","**/*.db","**/*.sqlite3",".venv/**"]}
