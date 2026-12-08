@@ -112,13 +112,17 @@ def create_app(service: ProjectService | None = None, mode: str | None = None) -
         return PlainTextResponse(text, media_type='text/markdown',
                                  headers={'Content-Disposition': 'attachment; filename="briefready.md"'})
 
-    frontend = Path(__file__).resolve().parents[1] / 'frontend'
+    # Resolve repository root so index.html is served reliably on Render and locally
+    root_dir = Path(__file__).resolve().parents[1]
+    frontend = root_dir / 'frontend'
     if frontend.is_dir():
         app.mount('/assets', StaticFiles(directory=frontend), name='assets')
 
+    index_file = root_dir / 'index.html'
+    if index_file.is_file():
         @app.get('/', include_in_schema=False)
         def index():
-            return FileResponse('index.html', headers={'Cache-Control': 'no-cache'})
+            return FileResponse(index_file, headers={'Cache-Control': 'no-cache'})
 
     return app
 
