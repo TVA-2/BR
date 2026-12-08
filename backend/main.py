@@ -118,7 +118,7 @@ def create_app(service: ProjectService | None = None, mode: str | None = None) -
 
         @app.get('/', include_in_schema=False)
         def index():
-            return FileResponse(frontend / 'index.html', headers={'Cache-Control': 'no-cache'})
+            return FileResponse('index.html', headers={'Cache-Control': 'no-cache'})
 
     return app
 
