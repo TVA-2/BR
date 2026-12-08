@@ -1,0 +1,2170 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BriefReady — Requirement &amp; Clarification Workspace</title>
+
+  <!-- ========================================================================
+       GOOGLE FONTS
+       - Inter: Used for all headings and the oversized BriefReady display title.
+       - Open Sans: Used for body copy, form inputs, cards, and button labels.
+       ======================================================================== -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Open+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & TUNABLE SPACING
+       Tweak these custom properties first when adjusting alignment, padding,
+       corner roundness, or monochrome contrast across Light and Dark modes.
+       ========================================================================== */
+    :root {
+      /* --- Typography Stacks --- */
+      --font-heading: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-body: 'Open Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+
+      /* --- Tunable Layout & Spacing Knobs --- */
+      --page-max-width: 1440px;                  /* Max container width on ultrawide monitors */
+      --page-pad-x: clamp(1.25rem, 3.5vw, 3rem); /* Left/right outer gutter padding */
+      --page-pad-y: 2rem;                        /* Top/bottom padding inside workspace panes */
+      --pane-gap: 2.5rem;                        /* Vertical spacing between major sections */
+      --card-pad: 1.45rem;                       /* Internal padding inside clarification cards */
+      --radius: 4px;                             /* Default corner radius (buttons, inputs, badges) */
+      --radius-sm: 4px;                          /* Small corner radius (toasts, pills) */
+      --radius-md: 6px;                          /* Medium corner radius (lock boxes, brief container) */
+      --radius-lg: 6px;                          /* Large corner radius (cards, textareas, toggle) */
+
+      /* --- Light Mode Monochrome Palette --- */
+      --bg: #FAFAFA;                             /* Main page paper background */
+      --surface: #FFFFFF;                        /* Elevated card/panel surface */
+      --text-primary: #111111;                   /* Primary ink color */
+      --text-muted: #666666;                     /* Sparse gray for metadata & hints */
+      --border: #DCDCDC;                         /* Sparse gray hairline dividers */
+      --border-strong: #111111;                  /* Active focus & selected state outline */
+
+      /* --- Inverted Top Header Tokens (Light Mode -> True Black Header) --- */
+      --header-bg: #000000;
+      --header-text: #FFFFFF;
+      --header-muted: #A3A3A3;
+      --header-border: #262626;
+      --header-toggle-border: rgba(255, 255, 255, 0.35);
+      --header-toggle-border-hover: #FFFFFF;
+
+      /* --- Primary Action Buttons (True Black #000000 in Both Modes) --- */
+      --btn-bg: #000000;
+      --btn-text: #FFFFFF;
+      --btn-border: #000000;
+
+      /* --- Secondary Action Buttons (Clear, Copy Markdown) --- */
+      --btn-sec-bg: transparent;
+      --btn-sec-text: #111111;
+      --btn-sec-border: #DCDCDC;
+      --btn-sec-border-hover: #111111;
+
+      /* --- Form Inputs --- */
+      --input-bg: #FFFFFF;
+    }
+
+    [data-theme="dark"] {
+      /* --- Dark Mode Monochrome Palette (True Black #000000 Base) --- */
+      --bg: #000000;
+      --surface: #000000;
+      --text-primary: #F4F4F4;
+      --text-muted: #9A9A9A;
+      --border: #4A4A4A;                         /* Visible structural outline on true black */
+      --border-strong: #FFFFFF;
+
+      /* --- Inverted Top Header Tokens (Dark Mode -> Crisp White Header) --- */
+      --header-bg: #FFFFFF;
+      --header-text: #000000;
+      --header-muted: #595959;
+      --header-border: #E0E0E0;
+      --header-toggle-border: rgba(0, 0, 0, 0.3);
+      --header-toggle-border-hover: #000000;
+
+      /* --- Primary Action Buttons (True Black + Crisp 1.5px White Outline) --- */
+      --btn-bg: #000000;
+      --btn-text: #FFFFFF;
+      --btn-border: #FFFFFF;
+
+      /* --- Secondary Action Buttons --- */
+      --btn-sec-bg: #000000;
+      --btn-sec-text: #F4F4F4;
+      --btn-sec-border: #666666;
+      --btn-sec-border-hover: #FFFFFF;
+
+      /* --- Form Inputs --- */
+      --input-bg: #000000;
+    }
+
+    /* ==========================================================================
+       2. BASE RESET & GLOBAL TYPOGRAPHY
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 17.5px; /* Base body scale; increase/decrease here to scale rem units */
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      overflow-x: hidden; /* Prevents horizontal scrollbar while letters slide off-screen */
+    }
+
+    h1, h2, h3, h4 {
+      font-family: var(--font-heading);
+      color: var(--text-primary);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    button, input, textarea {
+      font-family: var(--font-body);
+      color: inherit;
+    }
+
+    /* ==========================================================================
+       3. PAGE SHELL & INVERTED TOP HEADER BAR
+       ========================================================================== */
+    .app-shell {
+      max-width: var(--page-max-width);
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top bar uses --header-* tokens so its theme is always inverted vs. body */
+    .site-header {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+      min-height: 156px; /* Controls header bar height & briefcase boundary position */
+      padding: clamp(2rem, 4vh, 2.85rem) var(--page-pad-x);
+      background-color: var(--header-bg);
+      color: var(--header-text);
+      border-bottom: 1px solid var(--header-border);
+      transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+      overflow: visible; /* Allows the briefcase SVG to extend below the header edge */
+    }
+
+    .brand-block {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    /* Interactive hit area wrapping the title and masked briefcase */
+    .brand-stage {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      padding: 0.15rem 0;
+    }
+
+    .brand-stage:focus-visible {
+      outline: 2px solid var(--header-text);
+      outline-offset: 6px;
+      border-radius: 4px;
+    }
+
+    /* Oversized BriefReady display title */
+    .brand-title {
+      font-family: var(--font-heading);
+      font-size: clamp(3.4rem, 6vw, 5.4rem);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      display: inline-flex;
+      color: var(--header-text);
+      white-space: nowrap;
+    }
+
+    /* Individual letter spans animated via --char-index stagger */
+    .brand-letter {
+      display: inline-block;
+      transform-origin: left center;
+      will-change: transform, opacity;
+      transition:
+        transform 0.56s cubic-bezier(0.55, 0.04, 0.85, 0.22),
+        opacity 0.22s ease;
+    }
+
+    /* Active state: staggered elastic pull-out to the left (30ms per letter) */
+    .brand-stage.is-active .brand-letter {
+      animation: letterTugPullOut 0.62s cubic-bezier(0.52, 0.02, 0.88, 0.18) forwards;
+      animation-delay: calc(var(--char-index) * 30ms);
+    }
+
+    /* Return state: reverse stagger springing letters back into place */
+    .brand-stage.is-returning .brand-letter {
+      animation: letterElasticReturn 0.58s cubic-bezier(0.18, 0.89, 0.32, 1.12) forwards;
+      animation-delay: calc((9 - var(--char-index)) * 24ms);
+    }
+
+    /* Keyframes: initial resistance tug (stretch + skew) followed by left exit */
+    @keyframes letterTugPullOut {
+      0% {
+        transform: translate3d(0, 0, 0) scaleX(1) scaleY(1) skewX(0deg);
+        opacity: 1;
+      }
+      24% {
+        /* Resistance tug before breaking free */
+        transform: translate3d(6px, 0, 0) scaleX(1.24) scaleY(0.91) skewX(-16deg);
+        opacity: 1;
+      }
+      55% {
+        transform: translate3d(-14vw, 0, 0) scaleX(1.36) scaleY(0.87) skewX(-22deg);
+        opacity: 1;
+      }
+      88% {
+        opacity: 0.92;
+      }
+      100% {
+        transform: translate3d(-65vw, 0, 0) scaleX(1.18) scaleY(0.93) skewX(-14deg);
+        opacity: 0;
+      }
+    }
+
+    /* Keyframes: elastic overshoot return when pointer leaves / unpins */
+    @keyframes letterElasticReturn {
+      0% {
+        transform: translate3d(-65vw, 0, 0) scaleX(1.18) scaleY(0.93) skewX(-14deg);
+        opacity: 0;
+      }
+      65% {
+        transform: translate3d(5px, 0, 0) scaleX(0.95) scaleY(1.03) skewX(6deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translate3d(0, 0, 0) scaleX(1) scaleY(1) skewX(0deg);
+        opacity: 1;
+      }
+    }
+
+    /* Briefcase container: positioned to extend below the header's bottom border */
+    .briefcase-reveal-wrap {
+      position: absolute;
+      left: 0;
+      top: -12px;
+      width: 210px;
+      height: 176px;
+      pointer-events: none;
+      z-index: 30;
+      /* Masked out to the right at rest */
+      clip-path: inset(0 0 0 100%);
+      transform: translate3d(56px, 0, 0);
+      transition:
+        clip-path 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0s,
+        transform 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0s;
+    }
+
+    /* Enters from the right after letters clear (0.34s delay) */
+    .brand-stage.is-active .briefcase-reveal-wrap {
+      clip-path: inset(0 0 0 0%);
+      transform: translate3d(0, 0, 0);
+      transition-delay: 0.34s, 0.34s;
+    }
+
+    /* Dual-layer SVG stack: JS sets --split-top & --split-bottom dynamically
+       so the top half matches header ink and the bottom overhang matches page ink */
+    .briefcase-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .briefcase-layer--top {
+      color: var(--header-text);
+      clip-path: inset(0 0 var(--split-bottom, 48%) 0);
+    }
+
+    .briefcase-layer--bottom {
+      color: var(--text-primary);
+      clip-path: inset(var(--split-top, 52%) 0 0 0);
+    }
+
+    .brand-subtitle {
+      margin-top: 0.65rem;
+      font-size: 0.92rem;
+      color: var(--header-muted);
+      letter-spacing: 0.01em;
+    }
+
+    /* Minimalist Outline-Only Sun / Moon Switch */
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 46px;
+      height: 46px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--header-toggle-border);
+      background: transparent;
+      color: var(--header-text);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .theme-toggle:hover {
+      border-color: var(--header-toggle-border-hover);
+    }
+
+    .theme-toggle:focus-visible {
+      outline: 2px solid var(--header-text);
+      outline-offset: 2px;
+    }
+
+    .theme-toggle svg {
+      width: 20px;
+      height: 20px;
+      display: block;
+    }
+
+    /* Swap outline icon based on active theme attribute */
+    [data-theme="light"] .icon-sun { display: none; }
+    [data-theme="light"] .icon-moon { display: block; }
+    [data-theme="dark"] .icon-sun { display: block; }
+    [data-theme="dark"] .icon-moon { display: none; }
+
+    /* ==========================================================================
+       4. TWO-PANE WORKSPACE LAYOUT
+       ========================================================================== */
+    .workspace {
+      display: grid;
+      grid-template-columns: 52% 48%; /* Adjust column ratio here */
+      flex: 1;
+    }
+
+    .pane {
+      padding: var(--page-pad-y) var(--page-pad-x);
+      display: flex;
+      flex-direction: column;
+      gap: var(--pane-gap);
+    }
+
+    .pane-left {
+      border-right: 1px solid var(--border);
+    }
+
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .section-label {
+      font-family: var(--font-heading);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .section-meta {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       5. PROXIMITY VERTICAL TEXT-SCROLL BUTTONS
+       Structure: .scroll-btn > .btn-window (1-line clip) > .btn-track (2 labels)
+       Translating .btn-track from 0% to -50% rolls label #1 out the top and
+       locks the identical label #2 squarely inside .btn-window.
+       ========================================================================== */
+    .scroll-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.8rem 1.45rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--btn-border);
+      background-color: var(--btn-bg);
+      color: var(--btn-text);
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      text-decoration: none;
+      transition: border-color 0.2s ease, opacity 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .scroll-btn:focus-visible {
+      outline: 2px solid var(--border-strong);
+      outline-offset: 2px;
+    }
+
+    .scroll-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    [data-theme="dark"] .scroll-btn {
+      border-width: 1.5px;
+    }
+
+    .scroll-btn--secondary {
+      background-color: var(--btn-sec-bg);
+      color: var(--btn-sec-text);
+      border-color: var(--btn-sec-border);
+    }
+
+    .scroll-btn--secondary:hover:not(:disabled) {
+      border-color: var(--btn-sec-border-hover);
+    }
+
+    /* Exact single-line viewport; keep display: inline-block so track starts at y = 0 */
+    .btn-window {
+      display: inline-block;
+      position: relative;
+      overflow: hidden;
+      height: 1.35em;
+      line-height: 1.35em;
+      vertical-align: middle;
+    }
+
+    /* Stacked 2-label track driven by ProximityButtonEngine */
+    .btn-track {
+      display: block;
+      will-change: transform;
+      transform: translate3d(0, 0%, 0);
+    }
+
+    .btn-label {
+      display: block;
+      height: 1.35em;
+      line-height: 1.35em;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       6. LEFT PANE: CLIENT PROMPT & CLARIFICATION QUESTION CARDS
+       ========================================================================== */
+    .prompt-textarea {
+      width: 100%;
+      min-height: 128px;
+      padding: 1rem 1.15rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background-color: var(--input-bg);
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      line-height: 1.65;
+      resize: vertical;
+      transition: border-color 0.2s ease;
+    }
+
+    .prompt-textarea:focus {
+      outline: none;
+      border-color: var(--border-strong);
+    }
+
+    .prompt-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    .prompt-btn-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .status-note {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* Clarification Cards Stack */
+    .questions-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .question-card {
+      padding: var(--card-pad);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background-color: var(--surface);
+      transition: border-color 0.2s ease;
+    }
+
+    .question-card.is-resolved {
+      opacity: 0.62;
+    }
+
+    .question-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .question-id {
+      font-family: var(--font-heading);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .question-badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.18rem 0.55rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+    }
+
+    .question-badge--done {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .question-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      line-height: 1.4;
+      margin-bottom: 0.4rem;
+    }
+
+    .question-rationale {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 1.15rem;
+    }
+
+    /* Custom Monochrome Radio & Checkbox Options */
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .option-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding: 0.75rem 0.9rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .option-item:hover {
+      border-color: var(--border-strong);
+    }
+
+    .option-item.is-selected {
+      border-color: var(--border-strong);
+    }
+
+    /* Dashed border visually distinguishes explicit 'Not sure yet (Defer)' options */
+    .option-item--defer {
+      border-style: dashed;
+    }
+
+    .option-item input[type="radio"],
+    .option-item input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      margin-top: 3px;
+      border: 1.5px solid var(--text-muted);
+      flex-shrink: 0;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .option-item input[type="radio"] {
+      border-radius: 50%;
+    }
+
+    .option-item input[type="checkbox"] {
+      border-radius: 3px;
+    }
+
+    .option-item input[type="radio"]:checked,
+    .option-item input[type="checkbox"]:checked {
+      border-color: var(--border-strong);
+    }
+
+    .option-item input[type="radio"]:checked::after {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border-radius: 50%;
+      background-color: var(--border-strong);
+    }
+
+    .option-item input[type="checkbox"]:checked::after {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border-radius: 1px;
+      background-color: var(--border-strong);
+    }
+
+    .option-label {
+      font-size: 0.9rem;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+
+    .option-sub {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 400;
+      color: var(--text-muted);
+      margin-top: 0.15rem;
+    }
+
+    /* Free-Text / Date Answer Input */
+    .text-answer-input {
+      width: 100%;
+      padding: 0.7rem 0.9rem;
+      margin-bottom: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background-color: var(--input-bg);
+      color: var(--text-primary);
+      font-size: 0.92rem;
+    }
+
+    .text-answer-input:focus {
+      outline: none;
+      border-color: var(--border-strong);
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .resolved-summary {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      padding-top: 0.65rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .resolved-summary strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* ==========================================================================
+       7. RIGHT PANE: TABS, REQUIREMENTS, SEMANTIC LOCK & FINAL BRIEF
+       ========================================================================== */
+    .view-tabs {
+      display: flex;
+      align-items: center;
+      gap: 1.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .view-tab {
+      position: relative;
+      padding: 0 0 0.85rem 0;
+      background: transparent;
+      border: none;
+      font-family: var(--font-heading);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: color 0.2s ease;
+    }
+
+    .view-tab:hover {
+      color: var(--text-primary);
+    }
+
+    .view-tab.is-active {
+      color: var(--text-primary);
+    }
+
+    .view-tab.is-active::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background-color: var(--border-strong);
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: var(--pane-gap);
+    }
+
+    .tab-panel.is-active {
+      display: flex;
+    }
+
+    /* Extracted Requirements List */
+    .req-list {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--border);
+    }
+
+    .req-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.95rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .req-main {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .req-id {
+      font-family: var(--font-heading);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .req-desc {
+      font-size: 0.92rem;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .req-evidence {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    .req-badges {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.35rem;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.22rem 0.6rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .status-pill--confirmed {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    /* Semantic Lock Boxes */
+    .lock-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .lock-box {
+      padding: 1.15rem 1.25rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background-color: var(--surface);
+    }
+
+    .lock-box h3 {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 0.65rem;
+      color: var(--text-muted);
+    }
+
+    .lock-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .lock-list li {
+      font-size: 0.88rem;
+      padding-left: 0.9rem;
+      position: relative;
+    }
+
+    .lock-list li::before {
+      content: '—';
+      position: absolute;
+      left: 0;
+      color: var(--text-muted);
+    }
+
+    /* Generated Brief Document */
+    .brief-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .brief-document {
+      padding: 1.5rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background-color: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .brief-block h3 {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    .brief-block p,
+    .brief-block li {
+      font-size: 0.9rem;
+      line-height: 1.65;
+    }
+
+    .brief-block ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .brief-block li {
+      padding-left: 0.95rem;
+      position: relative;
+    }
+
+    .brief-block li::before {
+      content: '•';
+      position: absolute;
+      left: 0;
+      color: var(--text-muted);
+    }
+
+    /* Non-blocking Toast Banner (replaces browser alert()) */
+    .toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      padding: 0.7rem 1.1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background-color: var(--btn-bg);
+      color: var(--btn-text);
+      font-size: 0.85rem;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ==========================================================================
+       8. RESPONSIVE BREAKPOINTS
+       Stacks left and right panes vertically on tablet/mobile viewports.
+       ========================================================================== */
+    @media (max-width: 960px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .pane-left {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ======================================================================
+         HEADER: Inverted Top Bar with Kinetic BriefReady Title & Theme Toggle
+         ====================================================================== -->
+    <header id="siteHeader" class="site-header">
+      <div class="brand-block">
+        <div
+          id="brandStage"
+          class="brand-stage"
+          role="button"
+          tabindex="0"
+          aria-pressed="false"
+          aria-label="BriefReady"
+          title="Hover or click to reveal briefcase"
+        >
+          <!-- Individual letter spans driven by --char-index for staggered left pull-out -->
+          <h1 id="brandTitle" class="brand-title" aria-label="BriefReady">
+            <span class="brand-letter" style="--char-index: 0">B</span><span class="brand-letter" style="--char-index: 1">r</span><span class="brand-letter" style="--char-index: 2">i</span><span class="brand-letter" style="--char-index: 3">e</span><span class="brand-letter" style="--char-index: 4">f</span><span class="brand-letter" style="--char-index: 5">R</span><span class="brand-letter" style="--char-index: 6">e</span><span class="brand-letter" style="--char-index: 7">a</span><span class="brand-letter" style="--char-index: 8">d</span><span class="brand-letter" style="--char-index: 9">y</span>
+          </h1>
+
+          <!-- Dual-layer boundary-masked briefcase extending outside the top bar -->
+          <div id="briefcaseRevealWrap" class="briefcase-reveal-wrap" aria-hidden="true">
+            <!-- Top layer clipped at header bottom edge (uses header ink) -->
+            <svg
+              class="briefcase-layer briefcase-layer--top"
+              viewBox="0 0 210 176"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M74 44V26a10 10 0 0 1 10-10h42a10 10 0 0 1 10 10v18" />
+              <rect x="16" y="44" width="178" height="118" rx="12" />
+              <path d="M16 92h178" />
+              <rect x="91" y="79" width="28" height="26" rx="4" />
+              <path d="M105 88v8" />
+            </svg>
+
+            <!-- Bottom layer clipped below header bottom edge (uses page body ink) -->
+            <svg
+              class="briefcase-layer briefcase-layer--bottom"
+              viewBox="0 0 210 176"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M74 44V26a10 10 0 0 1 10-10h42a10 10 0 0 1 10 10v18" />
+              <rect x="16" y="44" width="178" height="118" rx="12" />
+              <path d="M16 92h178" />
+              <rect x="91" y="79" width="28" height="26" rx="4" />
+              <path d="M105 88v8" />
+            </svg>
+          </div>
+        </div>
+        <p class="brand-subtitle">Structured requirement clarification &amp; semantic lock workspace.</p>
+      </div>
+
+      <!-- Minimalist Outline-Only Sun / Moon Theme Toggle -->
+      <button
+        id="themeToggle"
+        class="theme-toggle"
+        type="button"
+        aria-label="Toggle light and dark mode"
+        title="Switch theme"
+      >
+        <!-- Outline Moon Icon (visible in Light Mode) -->
+        <svg
+          class="icon-moon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+
+        <!-- Outline Sun Icon (visible in Dark Mode) -->
+        <svg
+          class="icon-sun"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2" />
+          <path d="M12 20v2" />
+          <path d="m4.93 4.93 1.41 1.41" />
+          <path d="m17.66 17.66 1.41 1.41" />
+          <path d="M2 12h2" />
+          <path d="M20 12h2" />
+          <path d="m6.34 17.66-1.41 1.41" />
+          <path d="m19.07 4.93-1.41 1.41" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- ======================================================================
+         TWO-PANE WORKSPACE
+         Left Pane: Prompt input + Ranked clarification cards
+         Right Pane: Extracted requirements + Semantic Lock + Generated Brief
+         ====================================================================== -->
+    <main class="workspace">
+      <!-- LEFT PANE -->
+      <section class="pane pane-left" aria-label="Prompt and Clarifications">
+        <div>
+          <div class="section-header">
+            <span class="section-label">01 / Client Prompt</span>
+            <span class="section-meta" id="projectIdMeta">Project: PRJ-001</span>
+          </div>
+
+          <textarea
+            id="promptInput"
+            class="prompt-textarea"
+            aria-label="Client project prompt"
+            placeholder="Describe what you want to build..."
+          >Build a website for our local bakery where customers can browse cakes and place orders. Maybe online payments later, no mandatory customer accounts. We need it launched soon, ideally before the holiday rush.</textarea>
+
+          <div class="prompt-actions">
+            <div class="prompt-btn-group">
+              <button id="analyzeBtn" class="scroll-btn" type="button" data-scroll-btn>
+                <span class="btn-window">
+                  <span class="btn-track">
+                    <span class="btn-label">Analyze Prompt</span>
+                    <span class="btn-label" aria-hidden="true">Analyze Prompt</span>
+                  </span>
+                </span>
+              </button>
+
+              <button
+                id="clearPromptBtn"
+                class="scroll-btn scroll-btn--secondary"
+                type="button"
+                data-scroll-btn
+              >
+                <span class="btn-window">
+                  <span class="btn-track">
+                    <span class="btn-label">Clear</span>
+                    <span class="btn-label" aria-hidden="true">Clear</span>
+                  </span>
+                </span>
+              </button>
+            </div>
+            <span class="status-note" id="promptStatus">Extracted 5 requirements · 4 questions open</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-header">
+            <span class="section-label">02 / Ranked Clarifications</span>
+            <span class="section-meta" id="openCountMeta">4 open</span>
+          </div>
+
+          <div id="questionsContainer" class="questions-stack">
+            <!-- Populated dynamically by Module 4 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANE -->
+      <section class="pane pane-right" aria-label="Live State and Brief">
+        <div class="view-tabs" role="tablist">
+          <button
+            class="view-tab is-active"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            data-tab="state"
+          >
+            Requirements &amp; Lock
+          </button>
+          <button
+            class="view-tab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            data-tab="brief"
+          >
+            Generated Brief
+          </button>
+        </div>
+
+        <!-- TAB 1: Requirements & Semantic Lock -->
+        <div id="panel-state" class="tab-panel is-active" role="tabpanel">
+          <div>
+            <div class="section-header">
+              <span class="section-label">Extracted Requirements</span>
+              <span class="section-meta" id="reqCountMeta">5 items</span>
+            </div>
+            <div id="requirementsList" class="req-list">
+              <!-- Populated dynamically by Module 4 -->
+            </div>
+          </div>
+
+          <div>
+            <div class="section-header">
+              <span class="section-label">Semantic Lock</span>
+              <span class="section-meta">Live decision state</span>
+            </div>
+            <div id="semanticLockGrid" class="lock-grid">
+              <!-- Populated dynamically by Module 4 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Final Brief -->
+        <div id="panel-brief" class="tab-panel" role="tabpanel">
+          <div class="brief-actions">
+            <button id="getBriefBtn" class="scroll-btn" type="button" data-scroll-btn>
+              <span class="btn-window">
+                <span class="btn-track">
+                  <span class="btn-label">Generate Brief</span>
+                  <span class="btn-label" aria-hidden="true">Generate Brief</span>
+                </span>
+              </span>
+            </button>
+
+            <button
+              id="copyMarkdownBtn"
+              class="scroll-btn scroll-btn--secondary"
+              type="button"
+              data-scroll-btn
+            >
+              <span class="btn-window">
+                <span class="btn-track">
+                  <span class="btn-label">Copy Markdown</span>
+                  <span class="btn-label" aria-hidden="true">Copy Markdown</span>
+                </span>
+              </span>
+            </button>
+          </div>
+
+          <article id="briefDocument" class="brief-document">
+            <!-- Populated dynamically by Module 4 -->
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Non-blocking status toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /**
+     * ========================================================================
+     * MODULE 1: LIGHT / DARK THEME CONTROLLER
+     * Manages the `data-theme` attribute on <html> and <body>, persists user
+     * preference safely in localStorage, and broadcasts theme change events.
+     * ========================================================================
+     */
+    (function initThemeToggle() {
+      const root = document.documentElement;
+      const body = document.body;
+      const toggleBtn = document.getElementById('themeToggle');
+      if (!toggleBtn) return;
+
+      /**
+       * Applies the requested monochrome theme ('light' or 'dark') and persists it.
+       * @param {'light' | 'dark'} theme - Target theme mode.
+       */
+      function applyTheme(theme) {
+        root.setAttribute('data-theme', theme);
+        body.setAttribute('data-theme', theme);
+        try {
+          localStorage.setItem('briefready_theme', theme);
+        } catch (err) {
+          // Ignore storage restrictions in sandboxed preview iframes
+        }
+        window.dispatchEvent(new CustomEvent('briefready:themechange', { detail: { theme } }));
+      }
+
+      // Restore saved preference or default to 'light'
+      let initialTheme = 'light';
+      try {
+        const saved = localStorage.getItem('briefready_theme');
+        if (saved === 'dark' || saved === 'light') {
+          initialTheme = saved;
+        }
+      } catch (err) {
+        // Ignore storage restrictions
+      }
+      applyTheme(initialTheme);
+
+      toggleBtn.addEventListener('click', () => {
+        const current = root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        applyTheme(current === 'dark' ? 'light' : 'dark');
+      });
+    })();
+
+    /**
+     * ========================================================================
+     * MODULE 2: 'BRIEFREADY' KINETIC LETTER PULL-OUT & MASKED BRIEFCASE REVEAL
+     * Coordinates two-stage header branding motion on hover or click:
+     *   1. Letters pull out sequentially to the left with an elastic tug.
+     *   2. An oversized outline briefcase wipes in from the right, extending
+     *      below the header border with a dynamic dual-ink boundary mask.
+     * ========================================================================
+     */
+    (function initBrandKineticReveal() {
+      const header = document.getElementById('siteHeader');
+      const stage = document.getElementById('brandStage');
+      const briefcaseWrap = document.getElementById('briefcaseRevealWrap');
+      if (!header || !stage || !briefcaseWrap) return;
+
+      let isHovered = false;
+      let isPinned = false;
+      let returnTimer = null;
+
+      /**
+       * Measures the exact vertical intersection between the header's bottom edge
+       * and the briefcase container, updating `--split-top` and `--split-bottom`
+       * so the top SVG layer uses header ink and the bottom overhang uses page ink.
+       */
+      function syncBoundaryMask() {
+        const headerRect = header.getBoundingClientRect();
+        const wrapRect = briefcaseWrap.getBoundingClientRect();
+        if (!wrapRect.height) return;
+
+        const splitPx = Math.max(0, Math.min(wrapRect.height, headerRect.bottom - wrapRect.top));
+        const topPct = (splitPx / wrapRect.height) * 100;
+        const bottomPct = 100 - topPct;
+
+        briefcaseWrap.style.setProperty('--split-top', `${topPct.toFixed(2)}%`);
+        briefcaseWrap.style.setProperty('--split-bottom', `${bottomPct.toFixed(2)}%`);
+      }
+
+      /**
+       * Toggles the active pull-out / briefcase-reveal state or triggers the
+       * elastic letter return sequence.
+       * @param {boolean} active - Whether the briefcase should be revealed.
+       */
+      function setStageActive(active) {
+        clearTimeout(returnTimer);
+        if (active) {
+          syncBoundaryMask();
+          stage.classList.remove('is-returning');
+          // Force layout reflow so re-hovering mid-return restarts CSS keyframes cleanly
+          void stage.offsetWidth;
+          stage.classList.add('is-active');
+        } else if (stage.classList.contains('is-active')) {
+          stage.classList.remove('is-active');
+          stage.classList.add('is-returning');
+          returnTimer = setTimeout(() => {
+            stage.classList.remove('is-returning');
+          }, 850);
+        }
+      }
+
+      stage.addEventListener('pointerenter', () => {
+        isHovered = true;
+        setStageActive(true);
+      });
+
+      stage.addEventListener('pointerleave', () => {
+        isHovered = false;
+        if (!isPinned) {
+          setStageActive(false);
+        }
+      });
+
+      // Clicking toggles a pinned briefcase state so it stays open even after pointer leaves
+      stage.addEventListener('click', () => {
+        isPinned = !isPinned;
+        stage.setAttribute('aria-pressed', isPinned ? 'true' : 'false');
+        setStageActive(isPinned || isHovered);
+      });
+
+      stage.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          isPinned = !isPinned;
+          stage.setAttribute('aria-pressed', isPinned ? 'true' : 'false');
+          setStageActive(isPinned || isHovered);
+        }
+      });
+
+      window.addEventListener('resize', syncBoundaryMask);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(syncBoundaryMask);
+      }
+      syncBoundaryMask();
+    })();
+
+    /**
+     * ========================================================================
+     * MODULE 3: ACCELERATING PROXIMITY VERTICAL TEXT-SCROLL BUTTON ENGINE
+     * Drives the page-turn text scroll on every `[data-scroll-btn]` element:
+     *   - Approaches within `INTERACTION_RADIUS` (65px) smoothly nudge the label
+     *     upward with non-linear acceleration (`p^2.6`) up to `APPROACH_MAX`.
+     *   - Entering/hovering the button snaps the track to `SNAP_TARGET` (-50%),
+     *     centering the duplicate second label cleanly inside `.btn-window`.
+     * ========================================================================
+     */
+    const ProximityButtonEngine = (function () {
+      /** Radius (in pixels) outside button borders where anticipation begins */
+      const INTERACTION_RADIUS = 65;
+
+      /** Max anticipation shift (% of 2-label track height; 17% = 34% of 1 label) */
+      const APPROACH_MAX = 17;
+
+      /** Full hover target (% of 2-label track height; 50% = exact 1-label scroll) */
+      const SNAP_TARGET = 50;
+
+      const pointer = { x: -9999, y: -9999, active: false };
+      const buttonStates = new WeakMap();
+      let trackedButtons = [];
+
+      /**
+       * Scans the DOM for `[data-scroll-btn]` elements and attaches hover/focus
+       * listeners to any newly rendered buttons. Call `ProximityButtonEngine.refresh()`
+       * after dynamically re-rendering cards or tabs.
+       */
+      function registerButtons() {
+        trackedButtons = Array.from(document.querySelectorAll('[data-scroll-btn]'));
+        trackedButtons.forEach((btn) => {
+          if (!buttonStates.has(btn)) {
+            buttonStates.set(btn, {
+              current: 0,
+              target: 0,
+              hovered: false,
+              focused: false,
+              track: btn.querySelector('.btn-track'),
+            });
+
+            btn.addEventListener('pointerenter', () => {
+              const st = buttonStates.get(btn);
+              if (st) st.hovered = true;
+            });
+
+            btn.addEventListener('pointerleave', () => {
+              const st = buttonStates.get(btn);
+              if (st) st.hovered = false;
+            });
+
+            btn.addEventListener('focus', () => {
+              const st = buttonStates.get(btn);
+              if (st) st.focused = true;
+            });
+
+            btn.addEventListener('blur', () => {
+              const st = buttonStates.get(btn);
+              if (st) st.focused = false;
+            });
+          }
+        });
+      }
+
+      /**
+       * Computes the shortest Euclidean distance from a pointer coordinate (px, py)
+       * to a DOMRect (returns 0 when the pointer is inside the button).
+       * @param {number} px - Pointer clientX.
+       * @param {number} py - Pointer clientY.
+       * @param {DOMRect} rect - Button bounding box.
+       * @returns {number} Distance in pixels.
+       */
+      function distanceToRect(px, py, rect) {
+        const dx = Math.max(rect.left - px, 0, px - rect.right);
+        const dy = Math.max(rect.top - py, 0, py - rect.bottom);
+        return Math.hypot(dx, dy);
+      }
+
+      window.addEventListener(
+        'pointermove',
+        (e) => {
+          pointer.x = e.clientX;
+          pointer.y = e.clientY;
+          pointer.active = true;
+        },
+        { passive: true }
+      );
+
+      document.addEventListener('pointerleave', () => {
+        pointer.active = false;
+        pointer.x = -9999;
+        pointer.y = -9999;
+      });
+
+      /**
+       * 60/120fps requestAnimationFrame loop interpolating each button's `.btn-track`
+       * toward its proximity-computed vertical offset.
+       */
+      function tick() {
+        for (let i = 0; i < trackedButtons.length; i++) {
+          const btn = trackedButtons[i];
+          const state = buttonStates.get(btn);
+          if (!state || !state.track) continue;
+
+          let lerpSpeed = 0.16;
+
+          if (btn.disabled) {
+            state.target = 0;
+          } else if (state.hovered || state.focused) {
+            // Pointer is over button -> lock onto duplicate label #2 (-50%)
+            state.target = SNAP_TARGET;
+            lerpSpeed = 0.3;
+          } else if (pointer.active) {
+            const rect = btn.getBoundingClientRect();
+            const dist = distanceToRect(pointer.x, pointer.y, rect);
+
+            if (dist === 0) {
+              state.target = SNAP_TARGET;
+              lerpSpeed = 0.3;
+            } else if (dist <= INTERACTION_RADIUS) {
+              // Normalized proximity p in [0, 1]; exponent 2.6 accelerates close to edge
+              const p = 1 - dist / INTERACTION_RADIUS;
+              const accelerated = Math.pow(p, 2.6);
+              state.target = accelerated * APPROACH_MAX;
+              lerpSpeed = 0.08 + accelerated * 0.24;
+            } else {
+              state.target = 0;
+              lerpSpeed = 0.15;
+            }
+          } else {
+            state.target = 0;
+          }
+
+          state.current += (state.target - state.current) * lerpSpeed;
+
+          if (Math.abs(state.target - state.current) < 0.03) {
+            state.current = state.target;
+          }
+
+          state.track.style.transform = `translate3d(0, -${state.current.toFixed(3)}%, 0)`;
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      registerButtons();
+      requestAnimationFrame(tick);
+
+      return { refresh: registerButtons };
+    })();
+
+    /**
+     * ========================================================================
+     * MODULE 4: TWO-PANE BRIEFREADY WORKSPACE & STATE CONTROLLER
+     * Manages local demo state mirroring the FastAPI backend schema:
+     *   - Requirements list (`id`, `description`, `status`, `polarity`, `evidence`)
+     *   - Ranked clarification questions (`single_choice`, `multi_choice`, `yes_no`,
+     *     `text`, and explicit `Not sure yet (Defer)`)
+     *   - Live Semantic Lock (`mustImplement`, `mustNotImplement`, `requiresApproval`)
+     *   - Generated Brief & Markdown export
+     *
+     * BACKEND WIRING GUIDE:
+     *   - Replace `analyzeBtn` click handler with `POST /projects`
+     *   - Replace `handleDecision()` with `POST /projects/{projectId}/answers`
+     *   - Replace `generateBriefMarkdown()` with `GET /projects/{projectId}/brief/markdown`
+     * ========================================================================
+     */
+    (function initBriefReadyWorkspace() {
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+
+      /**
+       * Displays a non-blocking status message in the bottom-right corner.
+       * @param {string} message - Message text to display.
+       */
+      function showToast(message) {
+        toastEl.textContent = message;
+        toastEl.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('is-visible');
+        }, 2200);
+      }
+
+      /**
+       * Builds markup for a proximity-animated button with duplicate stacked labels.
+       * @param {string} label - Visible button label.
+       * @param {string} [attrs=''] - Extra HTML attributes (e.g., `data-action="submit"`).
+       * @param {string} [variant=''] - Optional variant modifier (`'secondary'`).
+       * @returns {string} HTML string for the button.
+       */
+      function createScrollButtonHTML(label, attrs = '', variant = '') {
+        const variantClass = variant ? ` scroll-btn--${variant}` : '';
+        return `
+          <button class="scroll-btn${variantClass}" type="button" data-scroll-btn ${attrs}>
+            <span class="btn-window">
+              <span class="btn-track">
+                <span class="btn-label">${label}</span>
+                <span class="btn-label" aria-hidden="true">${label}</span>
+              </span>
+            </span>
+          </button>
+        `;
+      }
+
+      /**
+       * Creates the initial bakery demonstration project state.
+       * @param {string} promptText - Raw client request text.
+       * @returns {Object} Initial ProjectState object.
+       */
+      function createInitialState(promptText) {
+        return {
+          projectId: 'PRJ-001',
+          originalPrompt: promptText,
+          requirements: [
+            {
+              id: 'REQ-001',
+              description: 'Customers can browse cakes and place orders',
+              status: 'confirmed',
+              polarity: 'include',
+              evidence: '"customers can browse cakes and place orders"',
+            },
+            {
+              id: 'REQ-002',
+              description: 'Online payments at checkout',
+              status: 'unclear',
+              polarity: 'include',
+              evidence: '"Maybe online payments later"',
+            },
+            {
+              id: 'REQ-003',
+              description: 'Mandatory customer account creation',
+              status: 'confirmed',
+              polarity: 'exclude',
+              evidence: '"no mandatory customer accounts"',
+            },
+            {
+              id: 'REQ-004',
+              description: 'Target launch deadline',
+              status: 'missing',
+              polarity: 'include',
+              evidence: '"ideally before the holiday rush" (no exact date)',
+            },
+            {
+              id: 'REQ-005',
+              description: 'Order fulfillment & pickup channels',
+              status: 'unclear',
+              polarity: 'include',
+              evidence: 'Implied by "place orders" — delivery vs. pickup unstated',
+            },
+          ],
+          questions: [
+            {
+              id: 'Q-001',
+              targetReq: 'REQ-002',
+              type: 'single_choice',
+              status: 'open',
+              title: 'How should customers pay for cake orders at launch?',
+              rationale: 'Payment scope is hedged ("maybe later") and changes checkout architecture.',
+              selectedValue: '',
+              answerLabel: '',
+              options: [
+                {
+                  id: 'store',
+                  label: 'Pay in-store on pickup only',
+                  sub: 'Excludes online payment gateway integration from v1.',
+                },
+                {
+                  id: 'online',
+                  label: 'Online card payments required at checkout',
+                  sub: 'Includes online payment processing in v1.',
+                },
+                {
+                  id: 'defer',
+                  label: 'Not sure yet (Defer)',
+                  sub: 'Keep payment scope unresolved for client follow-up.',
+                  isDefer: true,
+                },
+              ],
+            },
+            {
+              id: 'Q-002',
+              targetReq: 'REQ-005',
+              type: 'multi_choice',
+              status: 'open',
+              title: 'Which order fulfillment options should v1 support?',
+              rationale: 'Select all applicable fulfillment workflows for cake orders.',
+              selectedValues: [],
+              answerLabel: '',
+              options: [
+                {
+                  id: 'pickup',
+                  label: 'Scheduled bakery pickup',
+                  sub: 'Customers choose a pickup date and time window.',
+                },
+                {
+                  id: 'local_delivery',
+                  label: 'Local courier delivery',
+                  sub: 'Adds delivery zone and address validation.',
+                },
+                {
+                  id: 'defer',
+                  label: 'Not sure yet (Defer)',
+                  sub: 'Leave fulfillment modes open for now.',
+                  isDefer: true,
+                },
+              ],
+            },
+            {
+              id: 'Q-003',
+              targetReq: 'REQ-004',
+              type: 'text',
+              status: 'open',
+              title: 'What is the concrete target launch deadline (YYYY-MM-DD)?',
+              rationale: '"Before the holiday rush" is ambiguous and cannot lock sprint milestones.',
+              placeholder: 'e.g. 2026-11-20',
+              selectedValue: '',
+              deferChecked: false,
+              answerLabel: '',
+            },
+            {
+              id: 'Q-004',
+              targetReq: 'REQ-001',
+              type: 'yes_no',
+              status: 'open',
+              title: 'Require manual bakery owner approval before confirming custom cake orders?',
+              rationale: 'Prevents overbooking kitchen capacity during peak weeks.',
+              selectedValue: '',
+              answerLabel: '',
+              options: [
+                {
+                  id: 'yes',
+                  label: 'Yes — require owner approval',
+                  sub: 'Orders enter a pending review state first.',
+                },
+                {
+                  id: 'no',
+                  label: 'No — confirm orders automatically',
+                  sub: 'Customers get immediate order confirmation.',
+                },
+                {
+                  id: 'defer',
+                  label: 'Not sure yet (Defer)',
+                  sub: 'Defer workflow rule until kitchen capacity review.',
+                  isDefer: true,
+                },
+              ],
+            },
+          ],
+        };
+      }
+
+      let state = createInitialState(document.getElementById('promptInput').value.trim());
+
+      /**
+       * Derives the three Semantic Lock buckets from current requirement statuses
+       * and polarities (mirroring `backend/decision_engine/semantic_lock.py`).
+       * @returns {{mustImplement: string[], mustNotImplement: string[], requiresApproval: string[]}}
+       */
+      function computeSemanticLock() {
+        const mustImplement = [];
+        const mustNotImplement = [];
+        const requiresApproval = [];
+
+        state.requirements.forEach((req) => {
+          if (req.status === 'confirmed' && req.polarity === 'include') {
+            mustImplement.push(`${req.id}: ${req.description}`);
+          } else if (req.status === 'confirmed' && req.polarity === 'exclude') {
+            mustNotImplement.push(`${req.id}: ${req.description}`);
+          } else {
+            requiresApproval.push(`${req.id}: ${req.description} (${req.status})`);
+          }
+        });
+
+        return { mustImplement, mustNotImplement, requiresApproval };
+      }
+
+      /**
+       * Renders all ranked clarification cards in the left pane and binds input
+       * and submission listeners. Refreshes ProximityButtonEngine afterward.
+       */
+      function renderQuestions() {
+        const container = document.getElementById('questionsContainer');
+        const openCount = state.questions.filter((q) => q.status === 'open').length;
+        document.getElementById('openCountMeta').textContent = `${openCount} open`;
+
+        container.innerHTML = state.questions
+          .map((q) => {
+            const isResolved = q.status !== 'open';
+            const badgeClass = isResolved ? 'question-badge question-badge--done' : 'question-badge';
+            const badgeText =
+              q.status === 'answered' ? 'Approved' : q.status === 'deferred' ? 'Deferred' : 'Open';
+
+            let controlHTML = '';
+            if (!isResolved) {
+              if (q.type === 'single_choice' || q.type === 'yes_no') {
+                controlHTML = `
+                  <div class="options-list">
+                    ${q.options
+                      .map(
+                        (opt) => `
+                        <label class="option-item ${opt.isDefer ? 'option-item--defer' : ''} ${
+                          q.selectedValue === opt.id ? 'is-selected' : ''
+                        }">
+                          <input
+                            type="radio"
+                            name="q-${q.id}"
+                            value="${opt.id}"
+                            ${q.selectedValue === opt.id ? 'checked' : ''}
+                            data-q-radio="${q.id}"
+                          />
+                          <span>
+                            <span class="option-label">${opt.label}</span>
+                            <span class="option-sub">${opt.sub}</span>
+                          </span>
+                        </label>
+                      `
+                      )
+                      .join('')}
+                  </div>
+                `;
+              } else if (q.type === 'multi_choice') {
+                controlHTML = `
+                  <div class="options-list">
+                    ${q.options
+                      .map((opt) => {
+                        const checked = q.selectedValues.includes(opt.id);
+                        return `
+                          <label class="option-item ${opt.isDefer ? 'option-item--defer' : ''} ${
+                            checked ? 'is-selected' : ''
+                          }">
+                            <input
+                              type="checkbox"
+                              name="q-${q.id}"
+                              value="${opt.id}"
+                              ${checked ? 'checked' : ''}
+                              data-q-checkbox="${q.id}"
+                            />
+                            <span>
+                              <span class="option-label">${opt.label}</span>
+                              <span class="option-sub">${opt.sub}</span>
+                            </span>
+                          </label>
+                        `;
+                      })
+                      .join('')}
+                  </div>
+                `;
+              } else if (q.type === 'text') {
+                controlHTML = `
+                  <div class="options-list">
+                    <input
+                      type="text"
+                      class="text-answer-input"
+                      placeholder="${q.placeholder || 'Enter answer...'}"
+                      value="${q.selectedValue}"
+                      ${q.deferChecked ? 'disabled' : ''}
+                      data-q-text="${q.id}"
+                      aria-label="${q.title}"
+                    />
+                    <label class="option-item option-item--defer ${q.deferChecked ? 'is-selected' : ''}">
+                      <input
+                        type="checkbox"
+                        ${q.deferChecked ? 'checked' : ''}
+                        data-q-text-defer="${q.id}"
+                      />
+                      <span>
+                        <span class="option-label">Not sure yet (Defer)</span>
+                        <span class="option-sub">Keep deadline open until confirmed with client.</span>
+                      </span>
+                    </label>
+                  </div>
+                `;
+              }
+            }
+
+            const footerHTML = isResolved
+              ? `<div class="resolved-summary">Decision recorded: <strong>${q.answerLabel}</strong></div>`
+              : `
+                <div class="card-actions">
+                  ${createScrollButtonHTML('Apply Decision', `data-action="submit" data-qid="${q.id}"`)}
+                </div>
+              `;
+
+            return `
+              <article class="question-card ${isResolved ? 'is-resolved' : ''}">
+                <div class="question-top">
+                  <span class="question-id">${q.id} &middot; ${q.targetReq}</span>
+                  <span class="${badgeClass}">${badgeText}</span>
+                </div>
+                <h3 class="question-title">${q.title}</h3>
+                <p class="question-rationale">${q.rationale}</p>
+                ${controlHTML}
+                ${footerHTML}
+              </article>
+            `;
+          })
+          .join('');
+
+        // Bind radio inputs (Single-Choice & Yes/No)
+        container.querySelectorAll('[data-q-radio]').forEach((input) => {
+          input.addEventListener('change', (e) => {
+            const qid = e.target.getAttribute('data-q-radio');
+            const q = state.questions.find((item) => item.id === qid);
+            if (!q) return;
+            q.selectedValue = e.target.value;
+            const card = e.target.closest('.question-card');
+            card.querySelectorAll('.option-item').forEach((lbl) => lbl.classList.remove('is-selected'));
+            e.target.closest('.option-item').classList.add('is-selected');
+          });
+        });
+
+        // Bind checkboxes (Multi-Choice; choosing 'defer' deselects concrete options)
+        container.querySelectorAll('[data-q-checkbox]').forEach((input) => {
+          input.addEventListener('change', (e) => {
+            const qid = e.target.getAttribute('data-q-checkbox');
+            const q = state.questions.find((item) => item.id === qid);
+            if (!q) return;
+
+            const val = e.target.value;
+            if (e.target.checked) {
+              if (val === 'defer') {
+                q.selectedValues = ['defer'];
+              } else {
+                q.selectedValues = q.selectedValues.filter((v) => v !== 'defer');
+                if (!q.selectedValues.includes(val)) q.selectedValues.push(val);
+              }
+            } else {
+              q.selectedValues = q.selectedValues.filter((v) => v !== val);
+            }
+            renderQuestions();
+          });
+        });
+
+        // Bind text input & paired defer checkbox
+        container.querySelectorAll('[data-q-text]').forEach((input) => {
+          input.addEventListener('input', (e) => {
+            const qid = e.target.getAttribute('data-q-text');
+            const q = state.questions.find((item) => item.id === qid);
+            if (q) q.selectedValue = e.target.value;
+          });
+        });
+
+        container.querySelectorAll('[data-q-text-defer]').forEach((input) => {
+          input.addEventListener('change', (e) => {
+            const qid = e.target.getAttribute('data-q-text-defer');
+            const q = state.questions.find((item) => item.id === qid);
+            if (!q) return;
+            q.deferChecked = e.target.checked;
+            if (q.deferChecked) q.selectedValue = '';
+            renderQuestions();
+          });
+        });
+
+        // Bind 'Apply Decision' buttons
+        container.querySelectorAll('[data-action="submit"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            handleDecision(btn.getAttribute('data-qid'));
+          });
+        });
+
+        ProximityButtonEngine.refresh();
+      }
+
+      /**
+       * Validates and applies a client decision for question `qid`, updating the
+       * linked requirement status/polarity and re-rendering the workspace.
+       * @param {string} qid - Question identifier (e.g., 'Q-001').
+       */
+      function handleDecision(qid) {
+        const q = state.questions.find((item) => item.id === qid);
+        if (!q || q.status !== 'open') return;
+
+        const isDeferSelected =
+          ((q.type === 'single_choice' || q.type === 'yes_no') && q.selectedValue === 'defer') ||
+          (q.type === 'multi_choice' && q.selectedValues.includes('defer')) ||
+          (q.type === 'text' && q.deferChecked);
+
+        if (isDeferSelected) {
+          q.status = 'deferred';
+          q.answerLabel = 'Not sure yet (Deferred)';
+          showToast(`${q.id} deferred — requirement remains open`);
+          renderAll();
+          return;
+        }
+
+        const targetReq = state.requirements.find((r) => r.id === q.targetReq);
+
+        if (q.type === 'single_choice' || q.type === 'yes_no') {
+          if (!q.selectedValue) {
+            showToast('Select an option before submitting.');
+            return;
+          }
+          const chosen = q.options.find((o) => o.id === q.selectedValue);
+          q.status = 'answered';
+          q.answerLabel = chosen ? chosen.label : q.selectedValue;
+
+          if (q.id === 'Q-001' && targetReq) {
+            targetReq.status = 'confirmed';
+            targetReq.polarity = q.selectedValue === 'store' ? 'exclude' : 'include';
+            targetReq.evidence = `Decision (${q.id}): ${q.answerLabel}`;
+          } else if (q.id === 'Q-004' && targetReq) {
+            targetReq.status = 'confirmed';
+            targetReq.description = `Browse cakes & place orders (${
+              q.selectedValue === 'yes' ? 'owner approval required' : 'instant confirmation'
+            })`;
+            targetReq.evidence = `Decision (${q.id}): ${q.answerLabel}`;
+          }
+        } else if (q.type === 'multi_choice') {
+          if (!q.selectedValues.length) {
+            showToast('Select at least one option before submitting.');
+            return;
+          }
+          const labels = q.selectedValues
+            .map((id) => q.options.find((o) => o.id === id)?.label)
+            .filter(Boolean);
+          q.status = 'answered';
+          q.answerLabel = labels.join(' + ');
+
+          if (targetReq) {
+            targetReq.status = 'confirmed';
+            targetReq.description = `Fulfillment channels: ${q.answerLabel}`;
+            targetReq.evidence = `Decision (${q.id}): ${q.answerLabel}`;
+          }
+        } else if (q.type === 'text') {
+          const val = q.selectedValue.trim();
+          if (!val) {
+            showToast('Enter a value or choose Not sure yet (Defer).');
+            return;
+          }
+          q.status = 'answered';
+          q.answerLabel = val;
+
+          if (targetReq) {
+            targetReq.status = 'confirmed';
+            targetReq.description = `Target launch deadline: ${val}`;
+            targetReq.evidence = `Decision (${q.id}): ${val}`;
+          }
+        }
+
+        showToast(`${q.id} approved and locked`);
+        renderAll();
+      }
+
+      /**
+       * Renders the Extracted Requirements rows and Semantic Lock summary boxes
+       * inside Tab 1 of the right pane.
+       */
+      function renderRequirementsAndLock() {
+        const reqList = document.getElementById('requirementsList');
+        document.getElementById('reqCountMeta').textContent = `${state.requirements.length} items`;
+
+        reqList.innerHTML = state.requirements
+          .map((req) => {
+            const isConfirmed = req.status === 'confirmed';
+            return `
+              <div class="req-row">
+                <div class="req-main">
+                  <span class="req-id">${req.id} &middot; ${req.polarity.toUpperCase()}</span>
+                  <span class="req-desc">${req.description}</span>
+                  <span class="req-evidence">Evidence: ${req.evidence}</span>
+                </div>
+                <div class="req-badges">
+                  <span class="status-pill ${isConfirmed ? 'status-pill--confirmed' : ''}">
+                    ${req.status}
+                  </span>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        const lock = computeSemanticLock();
+        const lockGrid = document.getElementById('semanticLockGrid');
+
+        function renderLockItems(items, emptyText) {
+          if (!items.length) return `<li>${emptyText}</li>`;
+          return items.map((item) => `<li>${item}</li>`).join('');
+        }
+
+        lockGrid.innerHTML = `
+          <div class="lock-box">
+            <h3>Must Implement</h3>
+            <ul class="lock-list">${renderLockItems(lock.mustImplement, 'No confirmed inclusions yet.')}</ul>
+          </div>
+          <div class="lock-box">
+            <h3>Must Not Implement</h3>
+            <ul class="lock-list">${renderLockItems(lock.mustNotImplement, 'No explicit exclusions.')}</ul>
+          </div>
+          <div class="lock-box">
+            <h3>Requires Approval</h3>
+            <ul class="lock-list">${renderLockItems(lock.requiresApproval, 'All items resolved.')}</ul>
+          </div>
+        `;
+      }
+
+      /**
+       * Serializes the current project brief and Semantic Lock to Markdown format.
+       * @returns {string} Formatted Markdown brief.
+       */
+      function generateBriefMarkdown() {
+        const lock = computeSemanticLock();
+        return [
+          `# Project Brief (${state.projectId})`,
+          '',
+          '## Original Client Request',
+          state.originalPrompt,
+          '',
+          '## Confirmed Scope (Must Implement)',
+          ...(lock.mustImplement.length ? lock.mustImplement.map((i) => `- ${i}`) : ['- None confirmed yet']),
+          '',
+          '## Explicit Exclusions (Must Not Implement)',
+          ...(lock.mustNotImplement.length ? lock.mustNotImplement.map((i) => `- ${i}`) : ['- None']),
+          '',
+          '## Unresolved / Requires Approval',
+          ...(lock.requiresApproval.length ? lock.requiresApproval.map((i) => `- ${i}`) : ['- All items resolved']),
+        ].join('\n');
+      }
+
+      /**
+       * Renders the structured HTML preview of the final brief in Tab 2.
+       */
+      function renderBrief() {
+        const lock = computeSemanticLock();
+        const briefEl = document.getElementById('briefDocument');
+
+        const listHTML = (items, emptyMsg) =>
+          items.length
+            ? `<ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`
+            : `<p>${emptyMsg}</p>`;
+
+        briefEl.innerHTML = `
+          <div class="brief-block">
+            <h3>Original Request</h3>
+            <p>${state.originalPrompt}</p>
+          </div>
+          <div class="brief-block">
+            <h3>Must Implement</h3>
+            ${listHTML(lock.mustImplement, 'No confirmed items yet.')}
+          </div>
+          <div class="brief-block">
+            <h3>Must Not Implement</h3>
+            ${listHTML(lock.mustNotImplement, 'No explicit exclusions.')}
+          </div>
+          <div class="brief-block">
+            <h3>Unresolved / Requires Approval</h3>
+            ${listHTML(lock.requiresApproval, 'All clarification items have been resolved.')}
+          </div>
+        `;
+      }
+
+      /** Re-renders all left- and right-pane views from current state. */
+      function renderAll() {
+        renderQuestions();
+        renderRequirementsAndLock();
+        renderBrief();
+      }
+
+      // Right-pane tab switcher ('Requirements & Lock' | 'Generated Brief')
+      document.querySelectorAll('.view-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const target = tab.getAttribute('data-tab');
+          document.querySelectorAll('.view-tab').forEach((t) => {
+            t.classList.remove('is-active');
+            t.setAttribute('aria-selected', 'false');
+          });
+          tab.classList.add('is-active');
+          tab.setAttribute('aria-selected', 'true');
+
+          document.querySelectorAll('.tab-panel').forEach((panel) => {
+            panel.classList.remove('is-active');
+          });
+          document.getElementById(`panel-${target}`).classList.add('is-active');
+          ProximityButtonEngine.refresh();
+        });
+      });
+
+      // Analyze Prompt button
+      document.getElementById('analyzeBtn').addEventListener('click', () => {
+        const text = document.getElementById('promptInput').value.trim();
+        if (!text) {
+          showToast('Please enter a project prompt first.');
+          return;
+        }
+        state = createInitialState(text);
+        document.getElementById('promptStatus').textContent = 'Extracted 5 requirements · 4 questions open';
+        renderAll();
+        showToast('Prompt analyzed');
+      });
+
+      // Clear Prompt button
+      document.getElementById('clearPromptBtn').addEventListener('click', () => {
+        const input = document.getElementById('promptInput');
+        input.value = '';
+        input.focus();
+        document.getElementById('promptStatus').textContent = 'Prompt cleared';
+      });
+
+      // Generate Brief button
+      document.getElementById('getBriefBtn').addEventListener('click', () => {
+        renderBrief();
+        showToast('Brief generated from current semantic lock');
+      });
+
+      // Copy Markdown button (uses textarea + execCommand for iframe compatibility)
+      document.getElementById('copyMarkdownBtn').addEventListener('click', () => {
+        const md = generateBriefMarkdown();
+        const helper = document.createElement('textarea');
+        helper.value = md;
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        document.body.appendChild(helper);
+        helper.select();
+        try {
+          document.execCommand('copy');
+          showToast('Brief Markdown copied to clipboard');
+        } catch (err) {
+          showToast('Unable to copy automatically');
+        }
+        document.body.removeChild(helper);
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
